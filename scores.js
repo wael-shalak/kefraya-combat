@@ -45,7 +45,7 @@ addEventListener('online', () => send()); document.addEventListener('visibilityc
 /* ---------- one phone, more than one player: cups, records and trophies on the phone belong to the player ---------- */
 const OWN = ['cup', 'league', 'stats', 'trophies', 'daily', 'squad', 'team'], raw = 'kefraya.';
 function swap(to) { const last = store.get('last', null); if (last === to) return; if (last) { store.set('bag.' + last, Object.fromEntries(OWN.map(k => [k, store.get(k, null)]))); } if (last) { const b = store.get('bag.' + to, {}); for (const k of OWN) if (b[k] == null) localStorage.removeItem(raw + k); else store.set(k, b[k]); } store.set('last', to); }
-function enter(r) { who = { id: r.id, name: r.name, token: r.token, owner: r.owner }; store.set('who', who); swap(who.id); $('hbk').hidden = false; GAME.menu(); send(); }
+function enter(r) { who = { id: r.id, name: r.name, token: r.token, owner: r.owner }; store.set('who', who); swap(who.id); $('hbk').hidden = false; GAME.menu(); send(); GAME.online.fromLink(); }
 
 /* ---------- first visit and log in ---------- */
 const home = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true, ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -103,8 +103,8 @@ function reset(names) {
 const bt = $('modes').querySelector('[data-m=sco]'); bt.onclick = e => { e.stopPropagation(); GAME.audio(); GAME.sfx('ui'); scores(); };
 new MutationObserver(() => { if (document.body.dataset.s !== 'menu') return; open = ''; if (who && who.out) login(); else send(); }).observe(document.body, { attributes: true, attributeFilter: ['data-s'] });
 if (home || !document.fullscreenEnabled) $('pf').hidden = true;
-GAME.players = { who: () => who && { ...who }, send, scores, join, login, call };
-if (!who) join(); else if (who.out) login(); else { store.get('last', null) || store.set('last', who.id); send(); }
+GAME.players = { who: () => who && { ...who }, send, scores, join, login, call, note, expired: () => { who.out = 1; store.set('who', who); GAME.menu(); } };
+if (!who) join(); else if (who.out) login(); else { store.get('last', null) || store.set('last', who.id); send(); GAME.online.fromLink(); }
 
 /* ---------- works without internet, updates itself between fights ---------- */
 if ('serviceWorker' in navigator && !KC.test) {

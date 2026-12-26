@@ -233,7 +233,7 @@ let mode = store.get('mode', 'fight'); const ACTS = {
   surv: { text() { const l = survLv(), r = survRec(l); return r.n ? `One health bar, endless friends. Your ${LEVELS[l]} record is ${r.n} with ${name(r.by)}.` : 'One health bar, endless friends. How many can you beat in a row?'; }, go: 'Start survival', run: survival },
   daily: { text() { const D = daily(), n = streak(D); return D.days.includes(day()) ? `Done for today. Streak: ${times(n, 'day', 'days')}. Come back tomorrow.` : n ? `Win today to make it ${n + 1} days in a row.` : 'One new challenge every day. Win to start a streak.'; }, noLevel: 1, go: 'Take the challenge', run: playDaily },
   team: { text: () => team.length === 3 ? `Your team: ${team.map(name).join(', ')}. The loser is replaced, the winner stays in.` : `Tap ${times(3 - team.length, 'more fighter', 'more fighters')} for your team.`, party: 1, get go() { return team.length === 3 ? 'Fight' : 'Pick 3'; }, run() { if (team.length === 3) teamFight(); } },
-  online: { text: () => `Fight a friend on another phone or computer as ${name(GAME.pick())}. You both need a Claude account.`, noLevel: 1, party: 1, go: 'Go online', run: () => GAME.online.open() }
+  online: { text: () => `Fight a friend on another phone or computer as ${name(GAME.pick())}. You both need internet.`, noLevel: 1, party: 1, go: 'Go online', run: () => GAME.online.open() }
 }; ACTS.fight.party = 1; if (!ACTS[mode]) mode = 'fight';
 function setMode(m, stay) {
   const was = mode; mode = m; store.set('mode', m); const A = ACTS[m]; for (const b of $('modes').children) b.dataset.m !== 'tro' && b.setAttribute('aria-pressed', b.dataset.m === m);
