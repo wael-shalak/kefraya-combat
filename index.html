@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Kefraya Combat</title>
-<meta name="description" content="A cartoon fighting game with twenty-five friends. Combos, cups, leagues, survival, hidden fighters and global scores.">
+<meta name="description" content="A cartoon fighting game with twenty-six friends. Combos, cups, leagues, survival, hidden fighters and global scores.">
 <meta name="robots" content="noindex">
 <meta property="og:title" content="Kefraya Combat">
 <meta property="og:description" content="Pick your fighter, win cups and leagues, and beat your friends in the scores.">
@@ -66,7 +66,7 @@ body:not([data-s=menu],[data-s=home]) #menu,body:not([data-s=game]) #game,body:n
 .ex{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;margin-top:4px}
 .ex button{background:var(--ink);color:#fff;display:grid;gap:3px;padding:9px 12px;text-align:left;font-size:22px;line-height:1;position:relative;overflow:hidden;border-color:var(--ink)}.ex small{font-size:17px;font-weight:600;color:#ffcfae;line-height:1.1}.ex button:hover{background:#3a2130}.ex [data-m=new]::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:100%;background:var(--sun);transform-origin:0;transform:scaleX(var(--p,0))}
 
-@media(prefers-reduced-motion:no-preference){#home .tl,#home .ex{animation:tin .38s both cubic-bezier(.2,.9,.3,1.15)}#home .tl:nth-of-type(2){animation-delay:.04s}#home .tl:nth-of-type(3){animation-delay:.08s}#home .tl:nth-of-type(4){animation-delay:.11s}#home .tl:nth-of-type(5){animation-delay:.14s}#home .tl:nth-of-type(6){animation-delay:.17s}#home .tl:nth-of-type(7){animation-delay:.2s}#home .ex{animation-delay:.23s}@keyframes tin{from{transform:translateX(70px) skewX(-8deg);opacity:0}}}
+@media(prefers-reduced-motion:no-preference){#home .tl,#home .ex{animation:tin .38s both cubic-bezier(.2,.9,.3,1.15)}#home .tl:nth-of-type(2){animation-delay:.04s}#home .tl:nth-of-type(3){animation-delay:.08s}#home .tl:nth-of-type(4){animation-delay:.11s}#home .tl:nth-of-type(5){animation-delay:.14s}#home .tl:nth-of-type(6){animation-delay:.17s}#home .tl:nth-of-type(7){animation-delay:.2s}#home .tl:nth-of-type(8){animation-delay:.22s}#home .ex{animation-delay:.25s}@keyframes tin{from{transform:translateX(70px) skewX(-8deg);opacity:0}}}
 #info h2{font-size:calc(clamp(32px,4.4vw,52px)*var(--z,1))}
 #power{background:var(--ink);padding:11px 18px;border-radius:12px;min-height:98px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px 20px;align-items:start}#power i{font-style:normal;color:#ffb48f}
 #power b{color:var(--sun);font-size:25px;display:block}
@@ -211,6 +211,11 @@ input[type=text]{font:400 30px/1 "Bowlby One","Arial Black",sans-serif;text-tran
 @media(min-width:761px) and (max-width:1000px) and (min-height:481px){#menu{grid-template-columns:minmax(0,3fr) minmax(0,7fr)}#grid{--n:9;--g:5px}#grid span{font-size:13.500px;letter-spacing:-.02em}#home{gap:16px}#logo{font-size:46px}.tl{height:132px}[data-m=fight]{height:168px}.tl b{font-size:22px}.tl small{font-size:18px}.ex{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}.ch .art{height:54%!important}[data-m=daily] .art{height:57%!important}[data-m=daily] time{width:64px;font-size:16px;line-height:1.3;background:linear-gradient(var(--red) 0 21px,#fff 21px)}[data-m=daily] time b{font-size:27px}[data-m=fight] b{font-size:40px}[data-m=fight] .art{width:64%}[data-m=fight] .art img{height:76%}[data-m=online]{height:168px}[data-m=online] small{max-width:none}[data-m=online] .art{height:60%}}
 @media(min-width:1001px) and (max-width:1200px){#grid{--g:3px}#grid span{font-size:12px;letter-spacing:-.03em}.tl b{font-size:22px}.tl small{font-size:17px}[data-m=fight] b{font-size:42px}[data-m=fight] .art img{height:88%}}
 @media(min-width:761px) and (max-height:480px){#menu{grid-template-columns:minmax(0,3fr) minmax(0,8fr)}#grid{--n:9;--g:5px}#grid span{font-size:13px;letter-spacing:-.02em}#info{left:12px;top:10px}#info h2{font-size:calc(25px*var(--z,1))}#home,#right{justify-content:start;gap:10px;padding:12px 16px 12px 34px}#logo{font-size:32px}#ms{width:42px;height:42px;min-height:0}#chg{left:10px;bottom:10px;min-height:42px;font-size:16px;padding:4px 10px}#modes{gap:9px}.tl{height:86px;padding:9px 11px;border-width:3px}.tl b{font-size:19px;-webkit-text-stroke-width:4px}.tl small{font-size:16px}[data-m=fight]{height:104px}[data-m=fight] b{font-size:32px}[data-m=fight] small{font-size:17px}[data-m=online]{height:104px}[data-m=online] small{max-width:44%}[data-m=online] .art span{width:38px;border-width:3px}[data-m=daily] time{width:54px;font-size:13px;line-height:1.3;background:linear-gradient(var(--red) 0 17px,#fff 17px)}[data-m=daily] time b{font-size:23px;line-height:1.15}[data-m=daily] .art svg{width:32px}.ex button{padding:7px 10px;font-size:19px}.ex small{font-size:15.500px}#bar h1{font-size:26px}}
+[data-m=story]{--c:#2b1023;grid-column:1/-1;height:clamp(66px,10.5vh,88px);flex-direction:row;align-items:center;gap:16px}[data-m=story]::before{background:var(--red);inset-inline-start:34%;clip-path:polygon(9% 0,100% 0,100% 100%,0 100%)}[data-m=story] small{background:var(--sun);color:var(--ink);font-weight:800;border:3px solid var(--ink);border-radius:9px;padding:4px 11px 5px;max-width:none;white-space:nowrap;text-shadow:none;transform:rotate(-3deg)}[data-m=story] .art{right:10px;gap:0}[data-m=story] .art img{height:112%;margin:0 -7px -4px;filter:brightness(0)}
+.soon{position:relative;overflow:hidden;border:5px solid var(--ink);border-radius:18px;background:repeating-conic-gradient(from 4deg at 50% 70%,#d9231c 0 15deg,#b81a14 15deg 30deg);display:grid;justify-items:center;gap:10px;padding:22px 16px 0;text-align:center}.soon b{font:400 clamp(38px,7vw,84px)/1 "Bowlby One","Arial Black",sans-serif;color:var(--sun);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;transform:rotate(-3deg)}.soon p{margin:0;font-size:22px;font-weight:600;line-height:1.2;max-width:34ch}.soon div{display:flex;justify-content:center;align-items:flex-end;width:100%}.soon canvas{flex:0 1 300px;min-width:0;width:34%;height:auto;margin:0 -3%}.soon canvas:nth-child(2){flex-basis:380px;width:42%;z-index:1}
+@media(max-width:760px){[data-m=story]{height:66px;gap:10px}[data-m=story] b{font-size:22px}[data-m=story] small{font-size:16px;padding:3px 8px 4px}[data-m=story]::before{inset-inline-start:46%}[data-m=story] img:nth-child(n+2){display:none}.soon{padding-inline:8px}.soon canvas{width:42%;margin:0 -6%}.soon canvas:nth-child(2){width:52%}}
+@media(min-width:761px) and (max-width:1000px) and (min-height:481px){[data-m=story] img:first-child{display:none}}
+@media(min-width:1001px) and (min-height:481px) and (max-height:800px){#home{gap:12px;padding-block:14px}#modes{gap:10px}.tl{height:106px}[data-m=fight]{height:130px}[data-m=online]{height:auto}[data-m=story]{height:66px}}
 @media(min-width:761px){#left{position:sticky;top:0;height:100vh;min-height:0;align-self:start}}
 @media(prefers-reduced-motion:reduce){#ban.on,#cut.on,.cb.on{animation-timing-function:step-end}.sup.full i{animation:none}}
 /* only in the GitHub version: sign-up, scores, and the edges of phones with a notch */
@@ -246,6 +251,7 @@ input[type=text]{font:400 30px/1 "Bowlby One","Arial Black",sans-serif;text-tran
     <nav id="modes" aria-label="Game modes">
       <button class="tl" data-m="fight"><b>Fight</b><small></small><span class="art" aria-hidden="true"></span></button>
       <button class="tl" data-m="online"><b>Online</b><small></small><span class="art" aria-hidden="true"></span></button>
+      <button class="tl" data-m="story"><b>Story mode</b><small>Coming soon</small><span class="art" aria-hidden="true"></span></button>
       <h2>Tournaments</h2>
       <button class="tl" data-m="cup"><b>Cup</b><small></small><span class="art" aria-hidden="true"></span></button>
       <button class="tl" data-m="league"><b>League</b><small></small><span class="art" aria-hidden="true"></span></button>
@@ -292,13 +298,12 @@ input[type=text]{font:400 30px/1 "Bowlby One","Arial Black",sans-serif;text-tran
 </main>
 <main id="hub"><header><button id="hbk">Back</button><h1 id="ht"></h1></header><p id="hs" role="status"></p><div id="hbody"></div><div id="hf" class="row"></div></main>
 <div id="pty" class="ov" role="dialog" aria-label="Party rules" hidden><div><h2>Party rules</h2><p>For quick fights, 3 vs 3 and online rooms you open. Cups and records always use normal rules.</p><ul></ul><button id="ptx" class="pri">Done</button></div></div>
-
-<script src="art.js?v=c819c1a390"></script>
-<script src="game.js?v=c819c1a390"></script>
-<script src="modes.js?v=c819c1a390"></script>
-<script src="config.js?v=c819c1a390"></script>
-<script src="room.js?v=c819c1a390"></script>
-<script src="online.js?v=c819c1a390"></script>
-<script src="scores.js?v=c819c1a390"></script>
+<script src="art.js?v=1b41f0abac"></script>
+<script src="game.js?v=1b41f0abac"></script>
+<script src="modes.js?v=1b41f0abac"></script>
+<script src="config.js?v=1b41f0abac"></script>
+<script src="room.js?v=1b41f0abac"></script>
+<script src="online.js?v=1b41f0abac"></script>
+<script src="scores.js?v=1b41f0abac"></script>
 </body>
 </html>

@@ -47,9 +47,11 @@ addEventListener('online', () => send()); document.addEventListener('visibilityc
 const mineIn = k => { const s = who && store.get('scores.' + who.id, null); return s && (s[k] || []).find(r => r.me) || { n: 0, h: 0 }; };
 hooks.cups = () => who ? mineIn('cup').n + mineIn('cup').h + mine().filter(r => r.k === 'cup' && r.l > 0).length : 0;
 hooks.surv = () => who ? Math.max(mineIn('surv1').n, mineIn('surv2').n, ...mine().filter(r => r.k === 'surv').map(r => r.n)) : 0;
+hooks.leagues = () => who ? mineIn('league').h + mine().filter(r => r.k === 'league' && r.l === 2).length : 0;
+const got = () => [hooks.cups(), hooks.surv(), hooks.leagues()].join('/');
 async function refresh() {
-  if (!who || who.out) return; const id = who.id, was = hooks.cups() + '/' + hooks.surv(), r = await call('kc_scores', { p_token: who.token }); if (!r.ok || !who || who.id !== id) return;
-  r.at = Date.now(); store.set('scores.' + id, r); if (document.body.dataset.s === 'home' && was !== hooks.cups() + '/' + hooks.surv()) GAME.home();
+  if (!who || who.out) return; const id = who.id, was = got(), r = await call('kc_scores', { p_token: who.token }); if (!r.ok || !who || who.id !== id) return;
+  r.at = Date.now(); store.set('scores.' + id, r); if (document.body.dataset.s === 'home' && was !== got()) GAME.home();
 }
 
 /* ---------- one phone, more than one player: cups, records and trophies on the phone belong to the player ---------- */

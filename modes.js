@@ -2,7 +2,7 @@
 // Everything saved here lives in this browser only (store = localStorage, keys start with "kefraya.").
 {
 const $ = i => document.getElementById(i), { G, store, hooks } = GAME;
-const name = i => LOOK[i].name, LEVELS = ['easy', 'normal', 'hard'];
+const name = i => LOOK[i].name, nick = i => LOOK[i].nick || LOOK[i].name, LEVELS = ['easy', 'normal', 'hard'];
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const times = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const day = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
@@ -35,15 +35,18 @@ hooks.tally = won => { const s = stats(), id = GAME.me().id; s.f++; if (won) { s
 const award = (k, f, l, n) => store.set('trophies', [...store.get('trophies', []), { k, f, l, n, d: day() }]);
 const won = k => store.get('trophies', []).filter(t => t.k === k);
 
-/* ---------- fighters to unlock. have() = how far the player is; the GitHub version adds what the player did on other phones with hooks.cups and hooks.surv ---------- */
+/* ---------- fighters to unlock. have() = how far the player is; the GitHub version adds what the player did on other phones with hooks.cups, hooks.surv and hooks.leagues ---------- */
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.500C5 15.500 2 11.500 2 7.500A5.300 5.300 0 0 1 12 5a5.300 5.300 0 0 1 10 2.500c0 4-3 8-10 14Z" fill="#ff5a4a" stroke="#1a1016" stroke-width="2.600" stroke-linejoin="round"/></svg>';
 const cupsWon = () => Math.max(won('cup').filter(t => t.l >= 1).length, hooks.cups ? hooks.cups() : 0);
 const survBest = () => { const s = stats(); return Math.max(s.surv || 0, ...Object.values(s.survs).map(r => r.n), hooks.surv ? hooks.surv() : 0); }; // the best run counts, whatever the difficulty
+const hardLeagues = () => Math.max(won('league').filter(t => t.l === 2).length, hooks.leagues ? hooks.leagues() : 0);
 const LOCKS = {
   mike: { n: 8, have: cupsWon, how: 'Win 8 Kefraya Cups on Normal or Hard.', so: n => `You have ${n} of 8.`, unit: ['cup', 'cups'], mode: 'cup', go: 'Play the cup', hint: 'Win cups to unlock', icon: CUP },
-  elec: { n: 8, have: survBest, how: 'Beat 8 friends in one Survival run, on Normal or Hard.', so: n => n ? `Your best run is ${n}.` : 'You have no run yet.', unit: ['friend', 'friends'], mode: 'surv', go: 'Play survival', hint: 'Survive to unlock', icon: HEART, who: 'the electrician' }
+  elec: { n: 8, have: survBest, how: 'Beat 8 friends in one Survival run, on Normal or Hard.', so: n => n ? `Your best run is ${n}.` : 'You have no run yet.', unit: ['friend', 'friends'], mode: 'surv', go: 'Play survival', hint: 'Survive to unlock', icon: HEART, who: 'the electrician' },
+  gen: { n: 1, have: hardLeagues, how: 'Win a Kefraya League on Hard.', so: () => 'You have none yet.', unit: ['league', 'leagues'], mode: 'league', lv: 2, go: 'Play a Hard league', hint: 'Win a Hard league', icon: SHIELD }
 };
 const OPEN = CAST.filter(i => !LOCKS[i]); // the first 23. The daily challenge draws from them, so every phone keeps getting the same one
+const toward = i => { const l = LOCKS[i].lv; if (l !== undefined) { GAME.set('level', l); store.set('level', l); } setup(LOCKS[i].mode); }; // to the mode that unlocks this fighter
 const locked = i => !!LOCKS[i] && LOCKS[i].have() < LOCKS[i].n, sofar = i => Math.min(LOCKS[i].n, LOCKS[i].have());
 hooks.locked = i => locked(i) && `${LOCKS[i].how} ${LOCKS[i].so(sofar(i))}`;
 const fresh = () => Object.keys(LOCKS).find(i => !locked(i) && !store.get('met', []).includes(i)); // unlocked, but not shown to the player yet
@@ -52,13 +55,13 @@ const LOCK = '<svg class="lock" viewBox="0 0 24 26" aria-hidden="true"><path d="
 const locks = { drawn: '' }; function drawLocks() { const k = Object.keys(LOCKS).map(locked).join(); if (k === locks.drawn) return; locks.drawn = k; for (const i in LOCKS) { const b = $('p-' + i), l = locked(i); GAME.portrait(b.querySelector('canvas'), i, 1, 'norm', '', l); b.classList.toggle('lk', l); b.querySelector('.lock')?.remove(); if (l) b.lastChild.insertAdjacentHTML('beforebegin', LOCK); b.setAttribute('aria-label', name(i) + (l ? ', locked' : '')); } }
 function welcome(i) { // a new fighter joins
   store.set('met', [...new Set([...store.get('met', []), i])]); drawLocks(); const L = LOOK[i];
-  hub('New fighter', '', `<div class="new"><canvas id="nw" role="img" aria-label="${name(i)}"></canvas><div><b class="t${name(i).length > 9 ? ' xl' : ''}">${name(i)}</b><q>${L.line || L.line2}</q><p><strong>${L.sup}.</strong> ${L.what}</p>${L.sup2 ? `<p><strong>${L.sup2}.</strong> ${L.what2}</p>` : ''}</div></div>`, [[`Fight as ${name(i)}`, () => { GAME.choose(i); setup('fight'); }], ['Back to the menu', menu]], menu);
-  GAME.shot($('nw'), i, 'win', { w: 720, h: 720, tall: 470, dx: 0 }); GAME.sfx('cheer'); GAME.sfx('ting');
+  hub('New fighter', '', `<div class="new"><canvas id="nw" role="img" aria-label="${name(i)}"></canvas><div><b class="t${name(i).length > 9 ? ' xl' : ''}">${name(i)}</b>${L.line || L.line2 ? `<q>${L.line || L.line2}</q>` : ''}<p><strong>${L.sup}.</strong> ${L.what}</p>${L.sup2 ? `<p><strong>${L.sup2}.</strong> ${L.what2}</p>` : ''}</div></div>`, [[`Fight as ${name(i)}`, () => { GAME.choose(i); setup('fight'); }], ['Back to the menu', menu]], menu);
+  GAME.shot($('nw'), i, 'cheer', { w: 720, h: 720, tall: 470, dx: 0 }); GAME.sfx('cheer'); GAME.sfx('ting');
 }
 function roster() {
-  hub('New fighters', '', `<div class="lks">${Object.keys(LOCKS).map(i => { const l = locked(i), n = sofar(i), k = LOCKS[i]; return `<div class="lkc${l ? '' : ' ok'}"><canvas data-c="${i}" role="img" aria-label="${name(i)}"></canvas><div><b class="t">${name(i)}</b><p>${l ? k.how : `<strong>${LOOK[i].sup}.</strong> ${LOOK[i].what}`}</p><div class="pg" role="img" aria-label="${n} of ${k.n} ${k.unit[1]}">${Array.from({ length: k.n }, (_, q) => `<i${q < n ? ' class="ok"' : ''}>${k.icon}</i>`).join('')}</div><p class="ct">${l ? `${n} of ${k.n} ${k.unit[1]}` : 'Unlocked'}</p><button data-g="${i}">${l ? k.go : `Fight as ${name(i)}`}</button></div></div>`; }).join('')}</div>`, [], menu);
-  for (const c of $('hbody').querySelectorAll('canvas')) GAME.shot(c, c.dataset.c, 'win', { w: 560, h: 560, tall: 470, dx: 0, dark: locked(c.dataset.c) });
-  $('hbody').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const i = b.dataset.g; GAME.audio(); GAME.sfx('ui'); if (locked(i)) setup(LOCKS[i].mode); else { GAME.choose(i); setup('fight'); } };
+  hub('New fighters', '', `<div class="lks">${Object.keys(LOCKS).map(i => { const l = locked(i), n = sofar(i), k = LOCKS[i]; return `<div class="lkc${l ? '' : ' ok'}"><canvas data-c="${i}" role="img" aria-label="${name(i)}"></canvas><div><b class="t">${name(i)}</b><p>${l ? k.how : `<strong>${LOOK[i].sup}.</strong> ${LOOK[i].what}`}</p><div class="pg" role="img" aria-label="${n} of ${k.n} ${k.unit[1]}">${Array.from({ length: k.n }, (_, q) => `<i${q < n ? ' class="ok"' : ''}>${k.icon}</i>`).join('')}</div><p class="ct">${l ? k.n > 1 ? `${n} of ${k.n} ${k.unit[1]}` : 'Not won yet' : 'Unlocked'}</p><button data-g="${i}">${l ? k.go : `Fight as ${name(i)}`}</button></div></div>`; }).join('')}</div>`, [], menu);
+  for (const c of $('hbody').querySelectorAll('canvas')) GAME.shot(c, c.dataset.c, 'cheer', { w: 560, h: 560, tall: 470, dx: 0, dark: locked(c.dataset.c) });
+  $('hbody').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const i = b.dataset.g; GAME.audio(); GAME.sfx('ui'); if (locked(i)) toward(i); else { GAME.choose(i); setup('fight'); } };
 }
 
 /* ---------- combos: the list, and a place to practice them ---------- */
@@ -143,7 +146,7 @@ function cupFight() {
 function cupView() {
   const c = cup(), live = !c.end, cols = HEAD.map((h, r) => {
     const ids = c.R[r] || [], n = 16 >> r; let m = '';
-    for (let i = 0; i < n; i += 2) { const p = (c.P[r] || [])[i / 2], row = k => { const id = ids[i + k]; if (id === undefined) return '<p class="e"><span>&nbsp;</span></p>'; if (id === null) return '<p class="e"><span>Free pass</span></p>'; const w = p && p[k] > p[1 - k]; return `<p class="${id === c.me ? 'me ' : ''}${p ? w ? 'w' : 'x' : ''}">${pic(id)}<span>${name(id)}</span>${p && !p[2] ? `<i>${p[k]}</i>` : ''}</p>`; }; m += `<div class="mw"><div class="mt">${row(0)}${row(1)}</div></div>`; }
+    for (let i = 0; i < n; i += 2) { const p = (c.P[r] || [])[i / 2], row = k => { const id = ids[i + k]; if (id === undefined) return '<p class="e"><span>&nbsp;</span></p>'; if (id === null) return '<p class="e"><span>Free pass</span></p>'; const w = p && p[k] > p[1 - k]; return `<p class="${id === c.me ? 'me ' : ''}${p ? w ? 'w' : 'x' : ''}">${pic(id)}<span>${nick(id)}</span>${p && !p[2] ? `<i>${p[k]}</i>` : ''}</p>`; }; m += `<div class="mw"><div class="mt">${row(0)}${row(1)}</div></div>`; }
     return `<section><h2>${h}</h2><div class="ms">${m}</div></section>`;
   }).join(''), champ = c.end && c.R[4][0];
   hub('Kefraya Cup', c.end === 'won' ? `${name(c.me)} won the ${LEVELS[c.lv]} cup. It is in your trophy room.` : c.end ? `${name(c.me)} went out in the ${c.end}. ${name(champ)} won this cup.` : `${name(c.me)} is in the ${ROUND[c.r]} against ${name(foeOf(c))}. Lose and you are out.`,
@@ -172,7 +175,7 @@ function leagueFight() {
     lv: Math.max(0, Math.min(2.4, L.lv + (L.str[foe] - .5) * 1.2)), title: () => G.round > 1 ? 'Round ' + G.round : 'Match ' + no, sub: () => G.round > 1 ? '' : 'Kefraya League', quit: leagueView,
     end(ok) {
       playDay(L, [...G.wins]); rest(L); const pos = table(L).indexOf(L.me) + 1; if (L.day >= L.S.length) { L.end = pos; if (pos === 1) { award('league', L.me, L.lv, matches(L)); tell('league', L.id, L.lv, matches(L), L.me); } } store.set('league', L);
-      if (L.end === 1) return { t: 'League champion', s: `${name(L.me)} finished top with ${L.T[L.me].w * 3} points. The shield is in your trophy room.`, id: L.me, ok: ['See the table', leagueView], no: ['Trophy room', trophies] };
+      const nw = L.end === 1 && fresh(), nx = Object.keys(LOCKS).find(i => locked(i) && LOCKS[i].mode === 'league'); if (L.end === 1) return { t: 'League champion', s: `${name(L.me)} finished top with ${L.T[L.me].w * 3} points. ${nw ? 'Someone new wants to fight.' : nx ? `Win one on Hard and ${name(nx)} joins.` : 'The shield is in your trophy room.'}`, id: L.me, ok: nw ? ['See who it is', () => welcome(nw)] : ['See the table', leagueView], no: ['Trophy room', trophies] };
       if (L.end) return { t: 'Season over', s: `${name(L.me)} finished ${nth(L.end)}. ${name(table(L)[0])} won the league.`, id: ok ? L.me : foe, ok: ['See the table', leagueView] , no: ['Back to the menu', menu] };
       return { t: ok ? 'Three points' : 'No points', s: `${name(L.me)} is ${nth(pos)}. ${name(rival(L))} is next.`, id: ok ? L.me : foe, ok: ['See the table', leagueView], no: ['Play the next match', leagueFight] };
     }
@@ -196,7 +199,7 @@ function leagueStart() {
   const keep = () => store.set('squad', { how, n, ids: mineAre }), start = () => { if (foes.length < 2) return; newLeague(me, foes); leagueView(); };
   hub('Kefraya League', '', `<div class="seg" role="group" aria-label="Who plays"><button data-h="pick">Choose the players</button><button data-h="rand">Random players</button></div>
     <div class="row sz"><p id="lgt"></p><div id="lgn">${SIZES.map(k => `<button data-n="${k}">${k === CAST.length ? 'All ' + k : k}</button>`).join('')}</div><div id="lga"><button data-a="1">Everyone</button><button data-a="0">Nobody</button></div></div>
-    <div class="sq">${[me, ...others].map(i => `<button data-i="${i}"${i === me ? ' class="you"' : ''}>${pic(i)}<span>${i === me ? 'You' : name(i)}</span></button>`).join('')}</div>`, [['Start', start], ['Draw again', () => { foes = draw(n); GAME.sfx('ui'); show(); }]]);
+    <div class="sq">${[me, ...others].map(i => `<button data-i="${i}"${i === me ? ' class="you"' : ''}>${pic(i)}<span>${i === me ? 'You' : nick(i)}</span></button>`).join('')}</div>`, [['Start', start], ['Draw again', () => { foes = draw(n); GAME.sfx('ui'); show(); }]]);
   function show() {
     const all = foes.length + 1, B = $('hbody'), [go, again] = $('hf').children;
     $('hs').textContent = `You play as ${name(me)} on ${LEVELS[GAME.level()]}. Everyone meets once and a win is 3 points. You can stop after any match and continue later.`;
@@ -263,7 +266,7 @@ function dayCard() {
 
 /* ---------- 3 vs 3 ---------- */
 let team = store.get('team', null); if (!Array.isArray(team) || team.length !== 3 || team.some(i => !CAST.includes(i))) team = shuffle(OPEN).slice(0, 3);
-function drawTeam() { for (const b of $('grid').children) { const k = mode === 'team' ? team.indexOf(b.dataset.i) : -1; if (mode === 'team') b.setAttribute('aria-pressed', k >= 0); const N = name(b.dataset.i), long = N.length > 7; if (long && k < 0) b.lastChild.innerHTML = `<i class="ln${N.length > 9 ? ' xl' : ''}">${N}</i>`; else b.lastChild.textContent = (k >= 0 ? k + 1 + '. ' : '') + (long ? N.split(' ')[0] : N); b.lastChild.style.letterSpacing = k >= 0 && !long && N.length > 5 ? '-.07em' : ''; } }
+function drawTeam() { for (const b of $('grid').children) { const k = mode === 'team' ? team.indexOf(b.dataset.i) : -1; if (mode === 'team') b.setAttribute('aria-pressed', k >= 0); const N = nick(b.dataset.i), long = N.length > 7; if (long && k < 0) b.lastChild.innerHTML = `<i class="ln${N.length > 9 ? ' xl' : ''}">${N}</i>`; else b.lastChild.textContent = (k >= 0 ? k + 1 + '. ' : '') + (long ? N.split(' ')[0] : N); b.lastChild.style.letterSpacing = k >= 0 && !long && N.length > 5 ? '-.07em' : ''; } }
 hooks.pick = i => {
   if (locked(i)) { shut = i; GAME.choose(i, 1); $('go').textContent = LOCKS[i].mode === mode ? ACTS[mode].go : LOCKS[i].hint; return true; } // look, but not play
   if (shut) { shut = ''; if (mode !== 'team') { GAME.choose(i); setMode(mode, 1); return true; } }
@@ -287,7 +290,7 @@ function trophies() {
   hub('Trophy room', all.length ? '' : 'Your shelf is empty. Win a cup or a league to fill it.',
     `<div class="shelf"><figure class="${c.length ? '' : 'no'}">${CUP}<figcaption><b>${c.length}</b>Kefraya ${c.length === 1 ? 'Cup' : 'Cups'}</figcaption></figure><figure class="${l.length ? '' : 'no'}">${SHIELD}<figcaption><b>${l.length}</b>League ${l.length === 1 ? 'title' : 'titles'}</figcaption></figure></div><div class="plank"></div>
     <dl class="nums">${num('Fights won', s.w, `of ${s.f}`)}${num('Best fighter', best ? name(best) : 'None yet', best ? times(s.by[best], 'win', 'wins') : '')}<div><dt>Survival records</dt>${[1, 2].map(l => { const r = survRec(l); return `<dd>${r.n} <small style="display:inline">${LEVELS[l]}${r.by ? ', ' + name(r.by) : ''}</small></dd>`; }).join('')}${s.surv ? `<dd><small>Old record: ${s.surv}, ${name(s.survBy)}</small></dd>` : ''}</div>${num('Daily streak', streak(D), `best ${D.best}`)}${num('3 vs 3 wins', s.team)}${num('Online wins', s.online)}${num('Kefrayalities', s.kef)}${num('Daily challenges', D.days.length)}</dl>
-    <h2 class="s">Win a cup with every friend: ${Object.keys(by).length} of ${CAST.length}</h2><div class="fs">${CAST.map(i => `<div class="${by[i] ? '' : 'no'}">${pic(i)}${by[i] ? times(by[i], 'cup', 'cups') : name(i).length > 7 ? `<i class="ln">${name(i)}</i>` : name(i)}</div>`).join('')}</div>
+    <h2 class="s">Win a cup with every friend: ${Object.keys(by).length} of ${CAST.length}</h2><div class="fs">${CAST.map(i => `<div class="${by[i] ? '' : 'no'}">${pic(i)}${by[i] ? times(by[i], 'cup', 'cups') : nick(i).length > 7 ? `<i class="ln">${nick(i)}</i>` : name(i)}</div>`).join('')}</div>
     ${all.length ? `<h2 class="s">Latest trophies</h2><ul class="hist">${all.slice(-6).reverse().map(t => `<li>${t.k === 'cup' ? 'Kefraya Cup' : 'League title'} with ${name(t.f)} on ${LEVELS[t.l]}, ${date(t.d)}</li>`).join('')}</ul>` : ''}<p style="margin:16px 0 0;color:#ffe2cf">Saved in this browser only, for whoever plays on this device.</p>`, [], menu);
 }
 
@@ -295,7 +298,7 @@ function trophies() {
 let mode = store.get('mode', 'fight'), shut = ''; const ACTS = { // shut = the locked fighter the player is looking at
   fight: { title: 'Fight', go: 'Fight', run: go => go() },
   cup: { title: 'Kefraya Cup', text() { const c = cup(); return c && !c.end ? `${name(c.me)} is in the ${ROUND[c.r]} against ${name(foeOf(c))}.` : 'Knockout with 16 friends. Lose once and you are out.'; }, busy: () => cup() && !cup().end, get go() { return this.busy() ? 'Continue the cup' : 'Start the cup'; }, run() { if (!this.busy()) newCup(GAME.pick()); cupView(); } },
-  league: { title: 'Kefraya League', text() { const L = lg(); return L && !L.end ? `${name(L.me)} is ${nth(table(L).indexOf(L.me) + 1)}. ${name(rival(L))} is next.` : 'Choose the players or draw them at random. The top of the table wins the shield.'; }, busy: () => lg() && !lg().end, get go() { return this.busy() ? 'Continue the league' : 'Start a league'; }, run() { this.busy() ? leagueView() : leagueStart(); } },
+  league: { title: 'Kefraya League', text() { const L = lg(); return L && !L.end ? `${name(L.me)} is ${nth(table(L).indexOf(L.me) + 1)}. ${name(rival(L))} is next.${L.lv < 2 && locked('gen') ? ` This season is on ${LEVELS[L.lv]}. Only a Hard one brings ${name('gen')}.` : ''}` : 'Choose the players or draw them at random. The top of the table wins the shield.'; }, busy: () => lg() && !lg().end, get go() { return this.busy() ? 'Continue the league' : 'Start a league'; }, run() { this.busy() ? leagueView() : leagueStart(); } },
   surv: { title: 'Survival', text() { const l = survLv(), r = survRec(l); return r.n ? `One health bar, endless friends. Your ${LEVELS[l]} record is ${r.n} with ${name(r.by)}.` : 'One health bar, endless friends. How many can you beat in a row?'; }, go: 'Start survival', run: survival },
   daily: { title: 'Daily challenge', text() { const D = daily(), n = streak(D); return D.days.includes(day()) ? `Done for today. Streak: ${times(n, 'day', 'days')}. Come back tomorrow.` : n ? `Win today to make it ${n + 1} days in a row.` : 'One new challenge every day. Win to start a streak.'; }, noLevel: 1, go: 'Take the challenge', run: playDaily },
   team: { title: '3 vs 3', text: () => team.length === 3 ? `Your team: ${team.map(name).join(', ')}. The loser is replaced, the winner stays in.` : `Tap ${times(3 - team.length, 'more fighter', 'more fighters')} for your team.`, party: 1, get go() { return team.length === 3 ? 'Fight' : 'Pick 3'; }, run() { if (team.length === 3) teamFight(); } },
@@ -306,16 +309,16 @@ const extra = i => shuffle(OPEN.filter(q => q !== i))[0], ART = {
   fight: () => { const a = GAME.pick(); return `${pic(a)}<em>VS</em>${pic(ART.foe = ART.foe && ART.foe !== a ? ART.foe : extra(a))}`; },
   online: () => `<span>${pic(GAME.pick())}</span><span>${pic(ART.foe)}</span>`, cup: () => CUP, league: () => SHIELD,
   surv: () => { const a = OPEN.indexOf(ART.foe); return [5, 3, 1].map(k => pic(OPEN[(a + k) % OPEN.length])).join(''); }, daily: () => { const d = new Date(), D = daily(); return `<time>${d.toLocaleDateString('en', { month: 'short' })}<b>${d.getDate()}</b></time>${D.days.includes(day()) ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="#1a1016" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 13l5 5L20 6" fill="none" stroke="#7ddc4a" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}`; },
-  team: () => [1, 0, 2].map(k => team[k] ? pic(team[k]) : '').join('')
+  team: () => [1, 0, 2].map(k => team[k] ? pic(team[k]) : '').join(''), story: () => { const a = OPEN.indexOf(ART.foe); return [2, 7, 12, 17].map(k => pic(OPEN[(a + k) % OPEN.length])).join(''); }
 }, NOTE = {
   fight: () => 'Pick a fighter, a friend and a map', online: () => 'Invite a friend',
   cup: () => ACTS.cup.busy() ? `${name(cup().me)} is in the ${ROUND[cup().r]}` : 'Knockout with 16 fighters', league: () => { const L = lg(); return ACTS.league.busy() ? `${name(L.me)} is ${nth(table(L).indexOf(L.me) + 1)}, ${times(matches(L) - L.T[L.me].p, 'match', 'matches')} left` : 'A season with a table'; },
-  surv: () => { const r = survRec(survLv()); return r.n ? `Your record is ${r.n}` : 'One health bar'; }, daily: () => { const D = daily(), n = streak(D); return D.days.includes(day()) ? `Done, ${times(n, 'day', 'days')} in a row` : n ? `Day ${n + 1} of your streak` : 'New every day'; }, team: () => 'Teams of three'
+  surv: () => { const r = survRec(survLv()); return r.n ? `Your record is ${r.n}` : 'One health bar'; }, daily: () => { const D = daily(), n = streak(D); return D.days.includes(day()) ? `Done, ${times(n, 'day', 'days')} in a row` : n ? `Day ${n + 1} of your streak` : 'New every day'; }, team: () => 'Teams of three', story: () => 'Coming soon'
 };
 function home() {
   shut = ''; GAME.show('home'); tidy(); GAME.choose(GAME.pick()); drawLocks(); const nw = fresh(); if (nw) return welcome(nw);
-  for (const m in NOTE) { const b = $('modes').querySelector(`[data-m=${m}]`); b.querySelector('.art').innerHTML = ART[m](); b.querySelector('small').textContent = NOTE[m](); b.classList.toggle('live', !!(ACTS[m].busy && ACTS[m].busy())); }
-  const next = Object.keys(LOCKS).filter(locked).sort((p, q) => sofar(q) / LOCKS[q].n - sofar(p) / LOCKS[p].n)[0], b = $('modes').querySelector('[data-m=new]'); b.querySelector('small').textContent = next ? `${name(next)}: ${sofar(next)} of ${LOCKS[next].n} ${LOCKS[next].unit[1]}` : 'All unlocked'; b.style.setProperty('--p', next ? sofar(next) / LOCKS[next].n : 1);
+  for (const m in NOTE) { const b = $('modes').querySelector(`[data-m=${m}]`); b.querySelector('.art').innerHTML = ART[m](); b.querySelector('small').textContent = NOTE[m](); b.classList.toggle('live', !!(ACTS[m] && ACTS[m].busy && ACTS[m].busy())); }
+  const next = Object.keys(LOCKS).filter(locked).sort((p, q) => sofar(q) / LOCKS[q].n - sofar(p) / LOCKS[p].n)[0], b = $('modes').querySelector('[data-m=new]'); b.querySelector('small').textContent = next ? LOCKS[next].n > 1 ? `${name(next)}: ${sofar(next)} of ${LOCKS[next].n} ${LOCKS[next].unit[1]}` : LOCKS[next].hint : 'All unlocked'; b.style.setProperty('--p', next ? sofar(next) / LOCKS[next].n : 1);
   $('modes').querySelector('[data-m=combo] small').textContent = learned().length ? `${learned().length} of ${COMBO.length} landed` : `How to do all ${COMBO.length}`; const t = store.get('trophies', []).length; $('modes').querySelector('[data-m=tro] small').textContent = t ? times(t, 'trophy', 'trophies') : 'Still empty';
   if (hooks.home) hooks.home();
 }
@@ -326,13 +329,17 @@ function setMode(m, stay) {
   for (const b of $('lev').children) { b.hidden = m === 'surv' && b.dataset.l === '0'; b.setAttribute('aria-pressed', +b.dataset.l === (m === 'surv' ? survLv() : GAME.level())); }
   $('ptb').hidden = !A.party; $('go').textContent = A.go; $('go').style.opacity = m === 'team' && team.length < 3 ? .6 : ''; drawTeam(); drawRules();
 }
-hooks.go = go => { if (shut && LOCKS[shut].mode !== mode) return setup(LOCKS[shut].mode); shut = ''; ACTS[mode].run(go); };
-const PAGE = { tro: trophies, combo: combos, new: roster };
+hooks.go = go => { if (shut && (LOCKS[shut].mode !== mode || LOCKS[shut].lv > GAME.level() && !ACTS[mode].busy())) return toward(shut); shut = ''; ACTS[mode].run(go); };
+function story() { // not built yet: a page that says so
+  const a = GAME.pick(), b = extra(a), c = shuffle(OPEN.filter(i => i !== a && i !== b))[0];
+  hub('Story mode', '', '<div class="soon"><b>Coming soon</b><p>Story mode is not ready yet. It will come in a later update.</p><div aria-hidden="true"><canvas></canvas><canvas></canvas><canvas></canvas></div></div>', [], menu);
+  [b, a, c].forEach((i, k) => GAME.shot($('hbody').querySelectorAll('canvas')[k], i, k === 1 ? 'cheer' : 'idle', { w: 460, h: 460, tall: 470, dx: 0, dark: true }));
+}
+const PAGE = { tro: trophies, combo: combos, new: roster, story };
 $('modes').onclick = e => { const b = e.target.closest('button'); if (!b) return; GAME.audio(); GAME.sfx('ui'); const m = b.dataset.m; if (PAGE[m]) PAGE[m](); else if (ACTS[m]) setup(m); };
 $('sbk').onclick = home; $('how').onclick = () => { GAME.audio(); GAME.sfx('ui'); combos(1); }; $('chg').onclick = () => { GAME.audio(); GAME.sfx('ui'); setup('fight'); };
 $('grid').addEventListener('click', () => { if (mode === 'online') $('mi').textContent = ACTS.online.text(); });
 $('lev').addEventListener('click', () => { if (mode === 'surv') $('mi').textContent = ACTS.surv.text(); });
 Object.assign(GAME, { hub, menu, setup, face, name, stats, saveStats: save, rules, RULES, trophies, setMode, locked, LOCKS, PAGE, COMBO, home, practice });
-
 home();
 }
