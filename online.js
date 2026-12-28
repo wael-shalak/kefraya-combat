@@ -13,7 +13,7 @@ const known = i => IDS.includes(i), num = (v, a, b) => typeof v === 'number' && 
 let lobby = null, R = null, code = '', role = '', foe = null, mePeer = '', my = {}, view = '', started = 0, seen = null, gone = 0, visit = 0, score = [0, 0];
 
 const send = p => { Object.assign(my, p); if (R) R.presence(p).catch(() => {}); };
-const others = () => R ? R.peers().filter(p => !p.sameTab && p.presence && p.presence.k === 'kc') : [];
+const KIND = 'kc2', peersOf = k => R ? R.peers().filter(p => !p.sameTab && p.presence && p.presence.k === k) : [], others = () => peersOf(KIND), older = () => peersOf('kc').length > 0; // a fight needs the same moves on both sides, so the version before the combos ('kc') cannot join
 
 /* ---------- screens ---------- */
 const back = () => { leave(); GAME.menu(); };
@@ -35,8 +35,8 @@ function choose(text = '') {
 }
 function draw() {
   if (!R || G.net && document.body.dataset.s === 'game') return; view = 'room'; const f = foe && foe.presence, id = f && known(f.f) ? f.f : null, r = role === 'host' ? GAME.rules() : f && f.r || {}, on = GAME.RULES.filter(([k]) => r[k]).map(q => q[1].toLowerCase());
-  const pick = `<select id="oS" aria-label="Your fighter">${IDS.map(i => `<option value="${i}"${i === my.f ? ' selected' : ''}>${name(i)}</option>`).join('')}</select>`;
-  GAME.hub('Room ' + code.toUpperCase(), id ? (my.ready ? 'Waiting for your friend to press Ready.' : f.ready ? 'Your friend is ready.' : 'Your friend is here. Pick your fighter and press Ready.') + (on.length ? ` Party rules: ${on.join(', ')}.` : '') : 'Send this code to your friend. The fight starts when you are both here and ready.',
+  const pick = `<select id="oS" aria-label="Your fighter">${IDS.filter(i => !GAME.locked(i)).map(i => `<option value="${i}"${i === my.f ? ' selected' : ''}>${name(i)}</option>`).join('')}</select>`;
+  GAME.hub('Room ' + code.toUpperCase(), id ? (my.ready ? 'Waiting for your friend to press Ready.' : f.ready ? 'Your friend is ready.' : 'Your friend is here. Pick your fighter and press Ready.') + (on.length ? ` Party rules: ${on.join(', ')}.` : '') : older() ? 'Your friend has an older version of the game. Ask them to close it and open it again.' : 'Send this code to your friend. The fight starts when you are both here and ready.',
     (id ? '' : `<div class="code">${code}</div>`) + `<div class="pl"><div><img src="${face(my.f)}" alt=""><b>You${score[0] + score[1] ? ': ' + score[0] : ''}</b>${pick}<span class="rd">${my.ready ? 'Ready' : ''}&nbsp;</span></div><div>${id ? `<img src="${face(id)}" alt=""><b>${W ? W.label(f) : 'Friend'}${score[0] + score[1] ? ': ' + score[1] : ''}</b><span>${name(id)}</span><span class="rd">${f.ready ? 'Ready' : ''}&nbsp;</span>` : '<b style="padding:56px 0">Not here yet</b>'}</div></div>`,
     id ? [[my.ready ? 'Not ready yet' : 'Ready', () => { send({ ready: my.ready ? 0 : 1 }); draw(); check(); }]] : [[W ? 'Copy the invite' : 'Copy the invite link', copy]], () => { leave(); choose(); });
   $('oS').onchange = e => { send({ f: e.target.value, ready: 0 }); GAME.choose(e.target.value); draw(); };
@@ -50,7 +50,7 @@ async function enter(c, as) {
   const v = ++visit; code = c; role = as; score = [0, 0]; foe = null; started = 0; seen = null; view = 'load'; GAME.hub('Room ' + c.toUpperCase(), 'Opening the room…', '', [], () => { leave(); choose(); });
   let r; try { r = await lobby.join('kc-' + c); } catch (e) { if (v === visit) (e && e.code === 'login' ? GAME.players.expired() : e && (e.code === 'not_permitted' || e.code === 'net') ? no() : choose('That room did not open. Try again.')); return; }
   if (v !== visit) { r.leave(); return; }
-  R = r; my = { k: 'kc', f: GAME.pick(), ready: 0, role, vs: null, r: GAME.rules(), start: null, g: null, ...(W ? { u: W.me() } : {}) }; R.presence(my).catch(() => {});
+  R = r; my = { k: KIND, f: GAME.pick(), ready: 0, role, vs: null, r: GAME.rules(), start: null, g: null, ...(W ? { u: W.me() } : {}) }; R.presence(my).catch(() => {});
   R.onPeers(sync, () => { if (v === visit) { stop(); R = null; no('The connection to the room ended.'); } });
   if (as === 'guest') setTimeout(() => { if (v === visit && R && !others().some(p => p.presence.role === 'host')) { role = 'host'; send({ role }); sync(); } }, 3500); // nobody opened it: you hold the room
   draw();
@@ -63,7 +63,7 @@ function sync() {
   let f = null;
   if (role === 'host') { f = all.find(p => p.peer === my.vs) || (G.net ? null : all.find(p => p.presence.role === 'guest')); if (f && my.vs !== f.peer) send({ vs: f.peer }); if (!f && my.vs && !G.net) send({ vs: null }); }
   else { const h = all.find(p => p.presence.role === 'host'); if (h && h.presence.vs && h.presence.vs !== mePeer && !G.net) { if (view === 'room') $('hs').textContent = 'Two people are already fighting in this room.'; } else f = h && h.presence.vs === mePeer ? h : null; }
-  if (!f && G.net) { gone = gone || Date.now(); return; } gone = 0;
+  if (!f && G.net) { gone = gone || Date.now(); return; } gone = 0; if (!f && older() && view === 'room') draw();
   const was = foe; foe = f; if (!f) { if (was && view === 'room') { send({ ready: 0 }); draw(); } return; }
   const p = f.presence, sig = p.f + p.ready + JSON.stringify(p.r || 0), s = p.start; if (G.net) G.net.hear(p.g);
   if (role === 'guest' && s && num(s.n, 1, 1e6) && s.to === mePeer && s.n > started) { if (was) return begin(s); started = s.n; } // a start seen on arrival belongs to an earlier fight

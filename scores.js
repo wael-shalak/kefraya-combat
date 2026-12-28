@@ -5,6 +5,7 @@
 const $ = i => document.getElementById(i), { G, store, hooks, name: fighter, face } = GAME, LEVELS = ['Easy', 'Normal', 'Hard'];
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), times = (n, a, b) => n + ' ' + (n === 1 ? a : b);
 let who = store.get('who', null), tab = 'cup', visit = 0, open = '';
+const atMenu = () => ['home', 'menu'].includes(document.body.dataset.s); // home = the first page, menu = choosing the fighter
 
 /* ---------- talking to the database ---------- */
 // answers the function's own reply, or { err: 'net' } when there is no internet or no server
@@ -35,17 +36,26 @@ let busy = false, again = false;
 async function send(what = '') { // what = tell the player about it
   if (!who || who.out) return; if (busy) { again = true; return; } const rows = mine().slice(0, 50); if (!rows.length) return; busy = true;
   const r = await call('kc_save', { p_token: who.token, p_rows: rows.map(({ id, k, l, n, f, t }) => ({ id, k, l, n, f, ago: Math.max(0, Math.round((Date.now() - t) / 1000)) })) }); busy = false;
-  if (r.ok) { const sent = new Map(rows.filter(o => !r.full || r.done.includes(o.id)).map(o => [o.id, o])); store.set('queue', queue().filter(o => { const s = sent.get(o.id); return !(s && s.n === o.n && s.p === o.p); })); if (what) note(what + ' saved in Scores.'); if (open === 'scores') scores(1); if (again || !r.full && mine().length) { again = false; send(); } }
-  else if (r.err === 'token') { who.out = 1; store.set('who', who); if (document.body.dataset.s === 'menu') login(); else if (what) note(what + ' kept on this phone. Log in again to send it.'); }
+  if (r.ok) { const sent = new Map(rows.filter(o => !r.full || r.done.includes(o.id)).map(o => [o.id, o])); store.set('queue', queue().filter(o => { const s = sent.get(o.id); return !(s && s.n === o.n && s.p === o.p); })); if (what) note(what + ' saved in Scores.'); if (open === 'scores') scores(1); else refresh(); if (again || !r.full && mine().length) { again = false; send(); } }
+  else if (r.err === 'token') { who.out = 1; store.set('who', who); if (atMenu()) login(); else if (what) note(what + ' kept on this phone. Log in again to send it.'); }
   else if (what) note(what + ' kept on this phone. It is sent when you are back online.');
   again = false;
 }
 addEventListener('online', () => send()); document.addEventListener('visibilitychange', () => { if (!document.hidden) send(); }); setInterval(() => { if (mine().length) send(); }, 45000);
 
+/* ---------- fighters to unlock: what this player did on every phone counts (the last tables seen, plus results that still wait here) ---------- */
+const mineIn = k => { const s = who && store.get('scores.' + who.id, null); return s && (s[k] || []).find(r => r.me) || { n: 0, h: 0 }; };
+hooks.cups = () => who ? mineIn('cup').n + mineIn('cup').h + mine().filter(r => r.k === 'cup' && r.l > 0).length : 0;
+hooks.surv = () => who ? Math.max(mineIn('surv1').n, mineIn('surv2').n, ...mine().filter(r => r.k === 'surv').map(r => r.n)) : 0;
+async function refresh() {
+  if (!who || who.out) return; const id = who.id, was = hooks.cups() + '/' + hooks.surv(), r = await call('kc_scores', { p_token: who.token }); if (!r.ok || !who || who.id !== id) return;
+  r.at = Date.now(); store.set('scores.' + id, r); if (document.body.dataset.s === 'home' && was !== hooks.cups() + '/' + hooks.surv()) GAME.home();
+}
+
 /* ---------- one phone, more than one player: cups, records and trophies on the phone belong to the player ---------- */
-const OWN = ['cup', 'league', 'stats', 'trophies', 'daily', 'squad', 'team'], raw = 'kefraya.';
+const OWN = ['cup', 'league', 'stats', 'trophies', 'daily', 'squad', 'team', 'met', 'learned'], raw = 'kefraya.';
 function swap(to) { const last = store.get('last', null); if (last === to) return; if (last) { store.set('bag.' + last, Object.fromEntries(OWN.map(k => [k, store.get(k, null)]))); } if (last) { const b = store.get('bag.' + to, {}); for (const k of OWN) if (b[k] == null) localStorage.removeItem(raw + k); else store.set(k, b[k]); } store.set('last', to); }
-function enter(r) { who = { id: r.id, name: r.name, token: r.token, owner: r.owner }; store.set('who', who); swap(who.id); $('hbk').hidden = false; GAME.menu(); send(); GAME.online.fromLink(); }
+function enter(r) { who = { id: r.id, name: r.name, token: r.token, owner: r.owner }; store.set('who', who); swap(who.id); $('hbk').hidden = false; GAME.menu(); send(); refresh(); GAME.online.fromLink(); }
 
 /* ---------- first visit and log in ---------- */
 const home = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true, ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -100,15 +110,15 @@ function reset(names) {
 }
 
 /* ---------- connect to the game ---------- */
-const bt = $('modes').querySelector('[data-m=sco]'); bt.onclick = e => { e.stopPropagation(); GAME.audio(); GAME.sfx('ui'); scores(); };
-new MutationObserver(() => { if (document.body.dataset.s !== 'menu') return; open = ''; if (who && who.out) login(); else send(); }).observe(document.body, { attributes: true, attributeFilter: ['data-s'] });
+GAME.PAGE.sco = () => scores();
+new MutationObserver(() => { if (!atMenu()) return; open = ''; if (who && who.out) login(); else send(); }).observe(document.body, { attributes: true, attributeFilter: ['data-s'] });
 if (home || !document.fullscreenEnabled) $('pf').hidden = true;
 GAME.players = { who: () => who && { ...who }, send, scores, join, login, call, note, expired: () => { who.out = 1; store.set('who', who); GAME.menu(); } };
-if (!who) join(); else if (who.out) login(); else { store.get('last', null) || store.set('last', who.id); send(); GAME.online.fromLink(); }
+if (!who) join(); else if (who.out) login(); else { store.get('last', null) || store.set('last', who.id); if (document.body.dataset.s === 'home') GAME.home(); send(); refresh(); GAME.online.fromLink(); }
 
 /* ---------- works without internet, updates itself between fights ---------- */
 if ('serviceWorker' in navigator && !KC.test) {
-  let had = !!navigator.serviceWorker.controller, fresh = false; const swapIn = () => { if (fresh && document.body.dataset.s === 'menu') location.reload(); };
+  let had = !!navigator.serviceWorker.controller, fresh = false; const swapIn = () => { if (fresh && atMenu()) location.reload(); };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { fresh = true; swapIn(); } had = true; }); setInterval(swapIn, 3000);
   navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
 }

@@ -25,7 +25,7 @@ function hub(title, text, html, acts = [], back) {
   $('ht').textContent = title; $('hs').textContent = text; $('hbody').innerHTML = html; $('hf').innerHTML = ''; $('hf').hidden = !acts.length;
   acts.forEach(([label, fn], i) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { GAME.audio(); fn(); }; if (!i) b.className = 'pri'; $('hf').append(b); });
 }
-const menu = () => { GAME.show('menu'); setMode(mode); };
+const menu = () => home(), setup = (m = mode) => { GAME.show('menu'); setMode(m); }; // menu = the first page, setup = choosing the fighter
 $('hbk').onclick = () => backTo ? backTo() : menu();
 
 /* ---------- saved numbers ---------- */
@@ -34,6 +34,70 @@ const stats = () => ({ ...blank, ...store.get('stats', {}) }), save = s => store
 hooks.tally = won => { const s = stats(), id = GAME.me().id; s.f++; if (won) { s.w++; s.by[id] = (s.by[id] || 0) + 1; } s.kef += G.S.kef; G.S.kef0 = (G.S.kef0 || 0) + G.S.kef; G.S.kef = 0; save(s); };
 const award = (k, f, l, n) => store.set('trophies', [...store.get('trophies', []), { k, f, l, n, d: day() }]);
 const won = k => store.get('trophies', []).filter(t => t.k === k);
+
+/* ---------- fighters to unlock. have() = how far the player is; the GitHub version adds what the player did on other phones with hooks.cups and hooks.surv ---------- */
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.500C5 15.500 2 11.500 2 7.500A5.300 5.300 0 0 1 12 5a5.300 5.300 0 0 1 10 2.500c0 4-3 8-10 14Z" fill="#ff5a4a" stroke="#1a1016" stroke-width="2.600" stroke-linejoin="round"/></svg>';
+const cupsWon = () => Math.max(won('cup').filter(t => t.l >= 1).length, hooks.cups ? hooks.cups() : 0);
+const survBest = () => { const s = stats(); return Math.max(s.surv || 0, ...Object.values(s.survs).map(r => r.n), hooks.surv ? hooks.surv() : 0); }; // the best run counts, whatever the difficulty
+const LOCKS = {
+  mike: { n: 8, have: cupsWon, how: 'Win 8 Kefraya Cups on Normal or Hard.', so: n => `You have ${n} of 8.`, unit: ['cup', 'cups'], mode: 'cup', go: 'Play the cup', hint: 'Win cups to unlock', icon: CUP },
+  elec: { n: 8, have: survBest, how: 'Beat 8 friends in one Survival run, on Normal or Hard.', so: n => n ? `Your best run is ${n}.` : 'You have no run yet.', unit: ['friend', 'friends'], mode: 'surv', go: 'Play survival', hint: 'Survive to unlock', icon: HEART, who: 'the electrician' }
+};
+const OPEN = CAST.filter(i => !LOCKS[i]); // the first 23. The daily challenge draws from them, so every phone keeps getting the same one
+const locked = i => !!LOCKS[i] && LOCKS[i].have() < LOCKS[i].n, sofar = i => Math.min(LOCKS[i].n, LOCKS[i].have());
+hooks.locked = i => locked(i) && `${LOCKS[i].how} ${LOCKS[i].so(sofar(i))}`;
+const fresh = () => Object.keys(LOCKS).find(i => !locked(i) && !store.get('met', []).includes(i)); // unlocked, but not shown to the player yet
+const tidy = () => { if (locked(GAME.pick())) GAME.choose('wael'); if (team.some(locked)) { team = team.filter(i => !locked(i)); while (team.length < 3) team.push(shuffle(OPEN.filter(i => !team.includes(i)))[0]); store.set('team', team); } };
+const LOCK = '<svg class="lock" viewBox="0 0 24 26" aria-hidden="true"><path d="M6.500 12V8a5.500 5.500 0 0 1 11 0v4" fill="none" stroke="#1a1016" stroke-width="6"/><path d="M6.500 12V8a5.500 5.500 0 0 1 11 0v4" fill="none" stroke="#fff" stroke-width="2.600"/><rect x="2.500" y="11" width="19" height="13.500" rx="3" fill="#ffd640" stroke="#1a1016" stroke-width="2.600"/><path d="M12 15.500v4.500" stroke="#1a1016" stroke-width="3" stroke-linecap="round"/></svg>';
+const locks = { drawn: '' }; function drawLocks() { const k = Object.keys(LOCKS).map(locked).join(); if (k === locks.drawn) return; locks.drawn = k; for (const i in LOCKS) { const b = $('p-' + i), l = locked(i); GAME.portrait(b.querySelector('canvas'), i, 1, 'norm', '', l); b.classList.toggle('lk', l); b.querySelector('.lock')?.remove(); if (l) b.lastChild.insertAdjacentHTML('beforebegin', LOCK); b.setAttribute('aria-label', name(i) + (l ? ', locked' : '')); } }
+function welcome(i) { // a new fighter joins
+  store.set('met', [...new Set([...store.get('met', []), i])]); drawLocks(); const L = LOOK[i];
+  hub('New fighter', '', `<div class="new"><canvas id="nw" role="img" aria-label="${name(i)}"></canvas><div><b class="t${name(i).length > 9 ? ' xl' : ''}">${name(i)}</b><q>${L.line || L.line2}</q><p><strong>${L.sup}.</strong> ${L.what}</p>${L.sup2 ? `<p><strong>${L.sup2}.</strong> ${L.what2}</p>` : ''}</div></div>`, [[`Fight as ${name(i)}`, () => { GAME.choose(i); setup('fight'); }], ['Back to the menu', menu]], menu);
+  GAME.shot($('nw'), i, 'win', { w: 720, h: 720, tall: 470, dx: 0 }); GAME.sfx('cheer'); GAME.sfx('ting');
+}
+function roster() {
+  hub('New fighters', '', `<div class="lks">${Object.keys(LOCKS).map(i => { const l = locked(i), n = sofar(i), k = LOCKS[i]; return `<div class="lkc${l ? '' : ' ok'}"><canvas data-c="${i}" role="img" aria-label="${name(i)}"></canvas><div><b class="t">${name(i)}</b><p>${l ? k.how : `<strong>${LOOK[i].sup}.</strong> ${LOOK[i].what}`}</p><div class="pg" role="img" aria-label="${n} of ${k.n} ${k.unit[1]}">${Array.from({ length: k.n }, (_, q) => `<i${q < n ? ' class="ok"' : ''}>${k.icon}</i>`).join('')}</div><p class="ct">${l ? `${n} of ${k.n} ${k.unit[1]}` : 'Unlocked'}</p><button data-g="${i}">${l ? k.go : `Fight as ${name(i)}`}</button></div></div>`; }).join('')}</div>`, [], menu);
+  for (const c of $('hbody').querySelectorAll('canvas')) GAME.shot(c, c.dataset.c, 'win', { w: 560, h: 560, tall: 470, dx: 0, dark: locked(c.dataset.c) });
+  $('hbody').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const i = b.dataset.g; GAME.audio(); GAME.sfx('ui'); if (locked(i)) setup(LOCKS[i].mode); else { GAME.choose(i); setup('fight'); } };
+}
+
+/* ---------- combos: the list, and a place to practice them ---------- */
+const COMBO = [
+  ['hammer', 'Hammer', 'p p p p', 'Both fists come down and flatten them on the floor.'],
+  ['tornado', 'Tornado', 'p p k k', 'Three spinning kicks. The last one sends them across the ring.'],
+  ['butt', 'Headbutt', 'k k p p', 'Leaves them dizzy for a second, so your next hit is free.'],
+  ['dragon', 'Dragon punch', 'p k p k', 'A flying uppercut. Hit them again before they land.'],
+  ['shoe', 'Slipper', 'd f p', 'Throws a slipper from far away. They can block, duck or jump it.'],
+  ['knee', 'Flying knee', 'b f k', 'Crosses the ring knee first.'],
+  ['flip', 'Flip kick', 'd u k', 'Knocks down anyone who jumps at you.'],
+  ['grab', 'Throw', 'p+k', 'Up close. Goes through a block and throws them behind you.']
+];
+const WORD = { p: 'Punch', k: 'Kick', d: 'down', u: 'up', f: 'toward them', b: 'away from them' }, TURN = { f: 0, d: 90, b: 180, u: 270 };
+const step = q => q in TURN ? `<i class="ar"><svg viewBox="0 0 24 24" role="img" aria-label="${WORD[q]}"><path d="M4 12h14M12 5l7 7-7 7" transform="rotate(${TURN[q]} 12 12)" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>` : `<i class="${q}">${WORD[q]}</i>`;
+const keysOf = s => `<span class="kq">${s.includes('+') ? s.split('+').map(step).join('<u>+</u>') : s.split(' ').map(step).join('')}</span>`;
+const learned = () => store.get('learned', []);
+function combos(from) {
+  const me = GAME.pick(), n = learned().length, out = from === 1 ? () => setup() : menu; // opened from the fighter page: go back there
+  hub('Combos', '', `<p class="lead"><span class="pc">Punch is <kbd>J</kbd>, kick is <kbd>K</kbd>, the arrows are <kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd>. </span><span class="mob">Use the red Punch and blue Kick buttons. The arrows are the joystick. </span>A right arrow means toward your opponent, a left arrow means away. ${n ? `You have landed ${n} of ${COMBO.length} in practice.` : 'They work for every fighter, in every mode.'}</p>
+    <h2 class="s">Four hits in a row, each one while the last one lands</h2><div class="cbs">${COMBO.slice(0, 4).map(card).join('')}</div><h2 class="s">One quick move, from start to end in half a second</h2><div class="cbs">${COMBO.slice(4).map(card).join('')}</div>`, [['Start practice', () => practice()]], out);
+  for (const c of $('hbody').querySelectorAll('canvas')) GAME.shot(c, me, c.dataset.c);
+  $('hbody').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { GAME.audio(); practice(+b.dataset.t); } };
+}
+const card = c => { const i = COMBO.indexOf(c); return `<button class="cbc${learned().includes(c[0]) ? ' ok' : ''}" data-t="${i}"><canvas data-c="${c[0]}" aria-hidden="true"></canvas><b>${c[1]}</b>${keysOf(c[2])}<span>${c[3]}</span></button>`; };
+const DUMMY = [['still', 'stands still'], ['block', 'blocks'], ['jump', 'jumps at you'], ['fight', 'fights back']];
+let goal = 0;
+function practice(i) {
+  const L = learned(); goal = i ?? Math.max(0, COMBO.findIndex(c => !L.includes(c[0]))); const me = GAME.pick(), M = { prac: 1, dummy: 'still', title: () => 'Practice', sub: () => 'Nothing counts in here', tag: () => '', quit: combos };
+  GAME.fight(shuffle(OPEN.filter(i => i !== me))[0], M); $('coach').hidden = false; coach();
+}
+function coach(done) {
+  const c = COMBO[goal]; if (G.M.prac && done === undefined && !G.M.own) G.M.dummy = c[0] === 'grab' ? 'block' : c[0] === 'flip' ? 'jump' : 'still'; // the dummy does what the move is made for
+  $('coach').innerHTML = `<button data-s="-1" aria-label="Previous combo">‹</button><div class="${done ? 'ok' : ''}"><b>${c[1]}</b>${keysOf(c[2])}</div><button data-s="1" aria-label="Next combo">›</button><button data-s="0" class="dm">Dummy ${DUMMY.find(d => d[0] === G.M.dummy)[1]}</button>`;
+}
+$('coach').onclick = e => { const b = e.target.closest('button'); if (!b) return; const s = +b.dataset.s; GAME.sfx('ui'); if (s) { goal = (goal + s + COMBO.length) % COMBO.length; coach(); } else { const k = DUMMY.findIndex(d => d[0] === G.M.dummy); G.M.dummy = DUMMY[(k + 1) % 4][0]; G.M.own = 1; coach(0); } b.blur?.(); };
+let after = 0; hooks.combo = k => { if (!G.M.prac) return; const L = learned(); if (!L.includes(k)) store.set('learned', [...L, k]); if (k !== COMBO[goal][0]) return; GAME.sfx('ting'); coach(1); clearTimeout(after); after = setTimeout(() => { if (!G.M.prac || !G.on) return; goal = (goal + 1) % COMBO.length; coach(); }, 1500); };
+hooks.shown = s => { if (s !== 'game') { clearTimeout(after); $('coach').hidden = true; } };
+$('pcb').onclick = () => { const u = $('pcl'); u.hidden = !u.hidden; if (!u.innerHTML) u.innerHTML = COMBO.map(c => `<li><b>${c[1]}</b>${keysOf(c[2])}</li>`).join(''); $('pcb').textContent = u.hidden ? 'Combos' : 'Hide the combos'; };
 
 /* ---------- party rules ---------- */
 const RULES = [['big', 'Big heads'], ['tiny', 'Tiny fighters'], ['moon', 'Moon gravity'], ['full', 'Super refills by itself'], ['fast', 'Double speed']];
@@ -70,7 +134,7 @@ function cupFight() {
     end(ok) {
       cupRound(c, [...G.wins]); if (!ok) { c.str[c.me] = 0; while (c.R[c.r].length > 1) cupRound(c, null); c.end = ROUND[R]; } else if (R === 3) { c.end = 'won'; award('cup', c.me, c.lv); tell('cup', c.id, c.lv, 0, c.me); }
       store.set('cup', c);
-      if (c.end === 'won') return { t: 'Kefraya Cup winner', s: `${name(c.me)} beat everyone in the way. ${times(won('cup').length, 'cup', 'cups')} in your trophy room now.`, id: c.me, ok: ['Lift the cup', cupView], no: ['Trophy room', trophies] };
+      if (c.end === 'won') { const nw = fresh(), next = Object.keys(LOCKS).find(i => locked(i) && LOCKS[i].mode === 'cup'), left = next && LOCKS[next].n - sofar(next); return { t: 'Kefraya Cup winner', s: `${name(c.me)} beat everyone in the way. ${nw ? 'Someone new wants to fight.' : next && c.lv ? `${times(left, 'more cup', 'more cups')} and ${name(next)} joins.` : `${times(won('cup').length, 'cup', 'cups')} in your trophy room now.`}`, id: c.me, ok: nw ? ['See who it is', () => welcome(nw)] : ['Lift the cup', cupView], no: ['Trophy room', trophies] }; }
       if (!ok) return { t: 'Out of the cup', s: `${name(foe)} knocked you out in the ${ROUND[R]}. ${name(c.R[4][0])} won the cup.`, id: foe, ok: ['Start a new cup', () => { newCup(c.me); cupView(); }], no: ['See the bracket', cupView] };
       return { t: 'You are through', s: `Next is the ${ROUND[R + 1]} against ${name(foeOf(c))}.`, id: c.me, ok: [`Play the ${ROUND[R + 1]}`, cupFight], no: ['See the bracket', cupView] };
     }
@@ -128,7 +192,7 @@ function leagueView() {
 const SIZES = [4, 6, 8, 12, 16, CAST.length];
 function leagueStart() {
   const me = GAME.pick(), others = CAST.filter(i => i !== me), was = store.get('squad', {}), draw = n => shuffle(others).slice(0, n - 1), known = a => Array.isArray(a) ? a.filter(i => others.includes(i)) : [];
-  let how = was.how === 'pick' ? 'pick' : 'rand', n = SIZES.includes(was.n) ? was.n : 8, mineAre = known(was.ids), foes = how === 'pick' ? [...mineAre] : draw(n);
+  let how = was.how === 'pick' ? 'pick' : 'rand', n = SIZES.includes(was.n) ? was.n : was.n > 16 ? CAST.length : 8, mineAre = known(was.ids), foes = how === 'pick' ? [...mineAre] : draw(n);
   const keep = () => store.set('squad', { how, n, ids: mineAre }), start = () => { if (foes.length < 2) return; newLeague(me, foes); leagueView(); };
   hub('Kefraya League', '', `<div class="seg" role="group" aria-label="Who plays"><button data-h="pick">Choose the players</button><button data-h="rand">Random players</button></div>
     <div class="row sz"><p id="lgt"></p><div id="lgn">${SIZES.map(k => `<button data-n="${k}">${k === CAST.length ? 'All ' + k : k}</button>`).join('')}</div><div id="lga"><button data-a="1">Everyone</button><button data-a="0">Nobody</button></div></div>
@@ -158,10 +222,10 @@ function survival() {
   const foe = () => { if (!list.length) list = shuffle(CAST.filter(i => i !== me && i !== G.b?.id)); return list.pop(); }, lv = () => Math.min(2.5, base * .7 + n * .14);
   const keep = () => { if (n > survRec(base).n) { const s = stats(); s.survs = { ...s.survs, [base]: { n, by: me } }; save(s); } };
   GAME.fight(foe(), {
-    need: 1, lv: lv(), fin: () => false, title: () => 'Fight ' + (n + 1), sub: () => n ? '' : 'One health bar. How far can you go?', tag: i => i ? '' : n + ' beaten', quit: () => { keep(); menu(); },
+    need: 1, lv: lv(), fin: () => false, title: () => 'Fight ' + (n + 1), sub: () => n ? '' : 'One health bar. How far can you go?', tag: i => i ? '' : n + ' beaten', quit: () => { keep(); setup('surv'); },
     start(a) { a.hp = hp; a.m = m; },
     next(ok) { if (!ok) return false; n++; tell('surv', run, base, n, me); hp = Math.min(100, G.a.hp + 25); m = Math.min(100, G.a.m); keep(); GAME.lvl(lv()); G.arena = (G.arena + 1) % ARENAS.length; GAME.bout(me, foe()); return true; },
-    end: () => ({ t: times(n, 'friend beaten', 'friends beaten'), u: `(${LEVELS[base]} difficulty)`, s: n > best ? `New ${LEVELS[base]} record with ${name(me)}.` : `${name(G.b.id)} stopped you.${best ? ` Your ${LEVELS[base]} record is ${best}.` : ''}`, id: n > best ? me : G.b.id, ok: ['Try again', survival], no: ['Back to the menu', menu] })
+    end: () => { const nw = fresh(), nx = Object.keys(LOCKS).find(i => locked(i) && LOCKS[i].mode === 'surv'); return { t: times(n, 'friend beaten', 'friends beaten'), u: `(${LEVELS[base]} difficulty)`, s: (n > best ? `New ${LEVELS[base]} record with ${name(me)}.` : `${name(G.b.id)} stopped you.${best ? ` Your ${LEVELS[base]} record is ${best}.` : ''}`) + (nw ? ' Someone new wants to fight.' : nx ? ` Beat ${LOCKS[nx].n} in one run and ${LOCKS[nx].who || name(nx)} joins.` : ''), id: n > best ? me : G.b.id, ok: nw ? ['See who it is', () => welcome(nw)] : ['Try again', survival], no: ['Back to the menu', menu] }; }
   }, me);
 }
 
@@ -178,7 +242,7 @@ const DARE = [
   { s: (a, b) => `Everything is twice as fast. Beat ${b}`, rules: { fast: 1 }, ok: () => 1 },
   { s: (a, b) => `Beat ${b} and end it with a Kefrayality`, ok: S => S.kef0 || S.kef, n: () => 'Press Super when you see Finish him.' }
 ];
-function dare(d = day()) { const n = CAST.length, a = CAST[(d * 5 + 3) % n], b = CAST[(d * 5 + 4 + d * 13 % (n - 1)) % n], q = DARE[(d * 7 + (d / 10 | 0) * 3) % 10]; return { d, a, b, q, s: q.s(name(a), name(b)) }; }
+function dare(d = day()) { const n = OPEN.length, a = OPEN[(d * 5 + 3) % n], b = OPEN[(d * 5 + 4 + d * 13 % (n - 1)) % n], q = DARE[(d * 7 + (d / 10 | 0) * 3) % 10]; return { d, a, b, q, s: q.s(name(a), name(b)) }; }
 const daily = () => ({ days: [], best: 0, ...store.get('daily', {}) });
 const streak = D => { let n = 0, d = day(); if (!D.days.includes(d)) d--; while (D.days.includes(d)) { n++; d--; } return n; };
 function playDaily() {
@@ -198,19 +262,21 @@ function dayCard() {
 }
 
 /* ---------- 3 vs 3 ---------- */
-let team = store.get('team', null); if (!Array.isArray(team) || team.length !== 3 || team.some(i => !CAST.includes(i))) team = shuffle(CAST).slice(0, 3);
-function drawTeam() { for (const b of $('grid').children) { const k = mode === 'team' ? team.indexOf(b.dataset.i) : -1; if (mode === 'team') b.setAttribute('aria-pressed', k >= 0); const N = name(b.dataset.i), long = N.length > 7; if (long && k < 0) b.lastChild.innerHTML = `<i class="ln">${N}</i>`; else b.lastChild.textContent = (k >= 0 ? k + 1 + '. ' : '') + (long ? N.split(' ')[0] : N); b.lastChild.style.letterSpacing = k >= 0 && !long && N.length > 5 ? '-.07em' : ''; } }
+let team = store.get('team', null); if (!Array.isArray(team) || team.length !== 3 || team.some(i => !CAST.includes(i))) team = shuffle(OPEN).slice(0, 3);
+function drawTeam() { for (const b of $('grid').children) { const k = mode === 'team' ? team.indexOf(b.dataset.i) : -1; if (mode === 'team') b.setAttribute('aria-pressed', k >= 0); const N = name(b.dataset.i), long = N.length > 7; if (long && k < 0) b.lastChild.innerHTML = `<i class="ln${N.length > 9 ? ' xl' : ''}">${N}</i>`; else b.lastChild.textContent = (k >= 0 ? k + 1 + '. ' : '') + (long ? N.split(' ')[0] : N); b.lastChild.style.letterSpacing = k >= 0 && !long && N.length > 5 ? '-.07em' : ''; } }
 hooks.pick = i => {
+  if (locked(i)) { shut = i; GAME.choose(i, 1); $('go').textContent = LOCKS[i].mode === mode ? ACTS[mode].go : LOCKS[i].hint; return true; } // look, but not play
+  if (shut) { shut = ''; if (mode !== 'team') { GAME.choose(i); setMode(mode, 1); return true; } }
   if (mode !== 'team') return false;
   team = team.includes(i) ? team.filter(q => q !== i) : [...team, i].slice(-3); GAME.choose(i, 1); if (team.length === 3) store.set('team', team); setMode('team', 1); return true;
 };
 function teamFight(foes) {
   const A = [...team], B = Array.isArray(foes) ? foes : shuffle(CAST.filter(i => !A.includes(i))).slice(0, 3); let i = 0, j = 0, keep = null;
   GAME.fight(B[0], {
-    need: 1, rules: rules(), fin: w => w ? i === 2 : j === 2, tag: k => '●'.repeat(3 - (k ? j : i)), title: () => i + j ? name(keep.side ? A[i] : B[j]) + ' jumps in' : '3 vs 3', sub: () => i + j ? `${3 - i} against ${3 - j}` : `${name(A[0])} against ${name(B[0])}`, quit: menu,
+    need: 1, rules: rules(), fin: w => w ? i === 2 : j === 2, tag: k => '●'.repeat(3 - (k ? j : i)), title: () => i + j ? name(keep.side ? A[i] : B[j]) + ' jumps in' : '3 vs 3', sub: () => i + j ? `${3 - i} against ${3 - j}` : `${name(A[0])} against ${name(B[0])}`, quit: setup,
     start(a, b) { if (keep) { const f = keep.side ? b : a; f.hp = keep.hp; f.m = keep.m; } },
     next(ok) { const W = ok ? G.a : G.b; keep = { side: ok ? 0 : 1, hp: Math.min(100, W.hp + 15), m: Math.min(60, W.m) }; if (ok) j++; else i++; if (i > 2 || j > 2) return false; GAME.bout(A[i], B[j]); return true; },
-    end(ok) { if (ok) { const s = stats(); s.team++; save(s); } return ok ? { t: 'Your team wins', s: `${3 - i} of your 3 still standing.`, id: A[Math.min(i, 2)], ok: ['New opponents', teamFight], no: ['Change my team', menu] } : { t: 'Your team lost', s: `${name(B[Math.min(j, 2)])} finished it. ${3 - j} of them still standing.`, id: B[Math.min(j, 2)], ok: ['Rematch', () => teamFight(B)], no: ['Change my team', menu] }; }
+    end(ok) { if (ok) { const s = stats(); s.team++; save(s); } return ok ? { t: 'Your team wins', s: `${3 - i} of your 3 still standing.`, id: A[Math.min(i, 2)], ok: ['New opponents', teamFight], no: ['Change my team', () => setup('team')] } : { t: 'Your team lost', s: `${name(B[Math.min(j, 2)])} finished it. ${3 - j} of them still standing.`, id: B[Math.min(j, 2)], ok: ['Rematch', () => teamFight(B)], no: ['Change my team', () => setup('team')] }; }
   }, A[0]);
 }
 
@@ -226,27 +292,47 @@ function trophies() {
 }
 
 /* ---------- the menu ---------- */
-let mode = store.get('mode', 'fight'); const ACTS = {
-  fight: { go: 'Fight', run: go => go() },
-  cup: { text() { const c = cup(); return c && !c.end ? `${name(c.me)} is in the ${ROUND[c.r]} against ${name(foeOf(c))}.` : 'Knockout with 16 friends. Lose once and you are out.'; }, busy: () => cup() && !cup().end, get go() { return this.busy() ? 'Continue the cup' : 'Start the cup'; }, run() { if (!this.busy()) newCup(GAME.pick()); cupView(); } },
-  league: { text() { const L = lg(); return L && !L.end ? `${name(L.me)} is ${nth(table(L).indexOf(L.me) + 1)}. ${name(rival(L))} is next.` : 'Choose the players or draw them at random. The top of the table wins the shield.'; }, busy: () => lg() && !lg().end, get go() { return this.busy() ? 'Continue the league' : 'Start a league'; }, run() { this.busy() ? leagueView() : leagueStart(); } },
-  surv: { text() { const l = survLv(), r = survRec(l); return r.n ? `One health bar, endless friends. Your ${LEVELS[l]} record is ${r.n} with ${name(r.by)}.` : 'One health bar, endless friends. How many can you beat in a row?'; }, go: 'Start survival', run: survival },
-  daily: { text() { const D = daily(), n = streak(D); return D.days.includes(day()) ? `Done for today. Streak: ${times(n, 'day', 'days')}. Come back tomorrow.` : n ? `Win today to make it ${n + 1} days in a row.` : 'One new challenge every day. Win to start a streak.'; }, noLevel: 1, go: 'Take the challenge', run: playDaily },
-  team: { text: () => team.length === 3 ? `Your team: ${team.map(name).join(', ')}. The loser is replaced, the winner stays in.` : `Tap ${times(3 - team.length, 'more fighter', 'more fighters')} for your team.`, party: 1, get go() { return team.length === 3 ? 'Fight' : 'Pick 3'; }, run() { if (team.length === 3) teamFight(); } },
-  online: { text: () => `Fight a friend on another phone or computer as ${name(GAME.pick())}. You both need internet.`, noLevel: 1, party: 1, go: 'Go online', run: () => GAME.online.open() }
+let mode = store.get('mode', 'fight'), shut = ''; const ACTS = { // shut = the locked fighter the player is looking at
+  fight: { title: 'Fight', go: 'Fight', run: go => go() },
+  cup: { title: 'Kefraya Cup', text() { const c = cup(); return c && !c.end ? `${name(c.me)} is in the ${ROUND[c.r]} against ${name(foeOf(c))}.` : 'Knockout with 16 friends. Lose once and you are out.'; }, busy: () => cup() && !cup().end, get go() { return this.busy() ? 'Continue the cup' : 'Start the cup'; }, run() { if (!this.busy()) newCup(GAME.pick()); cupView(); } },
+  league: { title: 'Kefraya League', text() { const L = lg(); return L && !L.end ? `${name(L.me)} is ${nth(table(L).indexOf(L.me) + 1)}. ${name(rival(L))} is next.` : 'Choose the players or draw them at random. The top of the table wins the shield.'; }, busy: () => lg() && !lg().end, get go() { return this.busy() ? 'Continue the league' : 'Start a league'; }, run() { this.busy() ? leagueView() : leagueStart(); } },
+  surv: { title: 'Survival', text() { const l = survLv(), r = survRec(l); return r.n ? `One health bar, endless friends. Your ${LEVELS[l]} record is ${r.n} with ${name(r.by)}.` : 'One health bar, endless friends. How many can you beat in a row?'; }, go: 'Start survival', run: survival },
+  daily: { title: 'Daily challenge', text() { const D = daily(), n = streak(D); return D.days.includes(day()) ? `Done for today. Streak: ${times(n, 'day', 'days')}. Come back tomorrow.` : n ? `Win today to make it ${n + 1} days in a row.` : 'One new challenge every day. Win to start a streak.'; }, noLevel: 1, go: 'Take the challenge', run: playDaily },
+  team: { title: '3 vs 3', text: () => team.length === 3 ? `Your team: ${team.map(name).join(', ')}. The loser is replaced, the winner stays in.` : `Tap ${times(3 - team.length, 'more fighter', 'more fighters')} for your team.`, party: 1, get go() { return team.length === 3 ? 'Fight' : 'Pick 3'; }, run() { if (team.length === 3) teamFight(); } },
+  online: { title: 'Online', text: () => `Fight a friend on another phone or computer as ${name(GAME.pick())}. You both need internet.`, noLevel: 1, party: 1, go: 'Go online', run: () => GAME.online.open() }
 }; ACTS.fight.party = 1; if (!ACTS[mode]) mode = 'fight';
+// The first page: every mode is a tile that also tells how you are doing in it
+const extra = i => shuffle(OPEN.filter(q => q !== i))[0], ART = {
+  fight: () => { const a = GAME.pick(); return `${pic(a)}<em>VS</em>${pic(ART.foe = ART.foe && ART.foe !== a ? ART.foe : extra(a))}`; },
+  online: () => `<span>${pic(GAME.pick())}</span><span>${pic(ART.foe)}</span>`, cup: () => CUP, league: () => SHIELD,
+  surv: () => { const a = OPEN.indexOf(ART.foe); return [5, 3, 1].map(k => pic(OPEN[(a + k) % OPEN.length])).join(''); }, daily: () => { const d = new Date(), D = daily(); return `<time>${d.toLocaleDateString('en', { month: 'short' })}<b>${d.getDate()}</b></time>${D.days.includes(day()) ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="#1a1016" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 13l5 5L20 6" fill="none" stroke="#7ddc4a" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}`; },
+  team: () => [1, 0, 2].map(k => team[k] ? pic(team[k]) : '').join('')
+}, NOTE = {
+  fight: () => 'Pick a fighter, a friend and a map', online: () => 'Invite a friend',
+  cup: () => ACTS.cup.busy() ? `${name(cup().me)} is in the ${ROUND[cup().r]}` : 'Knockout with 16 fighters', league: () => { const L = lg(); return ACTS.league.busy() ? `${name(L.me)} is ${nth(table(L).indexOf(L.me) + 1)}, ${times(matches(L) - L.T[L.me].p, 'match', 'matches')} left` : 'A season with a table'; },
+  surv: () => { const r = survRec(survLv()); return r.n ? `Your record is ${r.n}` : 'One health bar'; }, daily: () => { const D = daily(), n = streak(D); return D.days.includes(day()) ? `Done, ${times(n, 'day', 'days')} in a row` : n ? `Day ${n + 1} of your streak` : 'New every day'; }, team: () => 'Teams of three'
+};
+function home() {
+  shut = ''; GAME.show('home'); tidy(); GAME.choose(GAME.pick()); drawLocks(); const nw = fresh(); if (nw) return welcome(nw);
+  for (const m in NOTE) { const b = $('modes').querySelector(`[data-m=${m}]`); b.querySelector('.art').innerHTML = ART[m](); b.querySelector('small').textContent = NOTE[m](); b.classList.toggle('live', !!(ACTS[m].busy && ACTS[m].busy())); }
+  const next = Object.keys(LOCKS).filter(locked).sort((p, q) => sofar(q) / LOCKS[q].n - sofar(p) / LOCKS[p].n)[0], b = $('modes').querySelector('[data-m=new]'); b.querySelector('small').textContent = next ? `${name(next)}: ${sofar(next)} of ${LOCKS[next].n} ${LOCKS[next].unit[1]}` : 'All unlocked'; b.style.setProperty('--p', next ? sofar(next) / LOCKS[next].n : 1);
+  $('modes').querySelector('[data-m=combo] small').textContent = learned().length ? `${learned().length} of ${COMBO.length} landed` : `How to do all ${COMBO.length}`; const t = store.get('trophies', []).length; $('modes').querySelector('[data-m=tro] small').textContent = t ? times(t, 'trophy', 'trophies') : 'Still empty';
+  if (hooks.home) hooks.home();
+}
 function setMode(m, stay) {
-  const was = mode; mode = m; store.set('mode', m); const A = ACTS[m]; for (const b of $('modes').children) b.dataset.m !== 'tro' && b.setAttribute('aria-pressed', b.dataset.m === m);
-  if (!stay) { if (m === 'daily') GAME.choose(dare().a, 1); else if (was === 'daily' || was === 'team' || m === 'team') GAME.choose(m === 'team' ? team[0] || GAME.pick() : GAME.pick(), m === 'team'); }
+  const was = mode; mode = m; store.set('mode', m); tidy(); drawLocks(); const A = ACTS[m]; $('mt').textContent = A.title; if (!stay) shut = '';
+  if (!stay) { if (m === 'daily') GAME.choose(dare().a, 1); else if (m === 'team') GAME.choose(team[0] || GAME.pick(), 1); else GAME.choose(GAME.pick()); }
   $('opf').hidden = $('opm').hidden = m !== 'fight'; $('mi').hidden = !A.text; if (A.text) $('mi').textContent = A.text(); $('opl').hidden = !!(A.noLevel || A.busy && A.busy()); $('grid').hidden = $('power').hidden = m === 'daily'; $('day').hidden = m !== 'daily'; if (m === 'daily') dayCard();
   for (const b of $('lev').children) { b.hidden = m === 'surv' && b.dataset.l === '0'; b.setAttribute('aria-pressed', +b.dataset.l === (m === 'surv' ? survLv() : GAME.level())); }
   $('ptb').hidden = !A.party; $('go').textContent = A.go; $('go').style.opacity = m === 'team' && team.length < 3 ? .6 : ''; drawTeam(); drawRules();
 }
-hooks.go = go => ACTS[mode].run(go);
-$('modes').onclick = e => { const b = e.target.closest('button'); if (!b) return; GAME.audio(); GAME.sfx('ui'); b.dataset.m === 'tro' ? trophies() : setMode(b.dataset.m); };
+hooks.go = go => { if (shut && LOCKS[shut].mode !== mode) return setup(LOCKS[shut].mode); shut = ''; ACTS[mode].run(go); };
+const PAGE = { tro: trophies, combo: combos, new: roster };
+$('modes').onclick = e => { const b = e.target.closest('button'); if (!b) return; GAME.audio(); GAME.sfx('ui'); const m = b.dataset.m; if (PAGE[m]) PAGE[m](); else if (ACTS[m]) setup(m); };
+$('sbk').onclick = home; $('how').onclick = () => { GAME.audio(); GAME.sfx('ui'); combos(1); }; $('chg').onclick = () => { GAME.audio(); GAME.sfx('ui'); setup('fight'); };
 $('grid').addEventListener('click', () => { if (mode === 'online') $('mi').textContent = ACTS.online.text(); });
 $('lev').addEventListener('click', () => { if (mode === 'surv') $('mi').textContent = ACTS.surv.text(); });
-hooks.menu = () => setMode(mode);
-Object.assign(GAME, { hub, menu, face, name, stats, saveStats: save, rules, RULES, trophies, setMode });
-setMode(mode);
+Object.assign(GAME, { hub, menu, setup, face, name, stats, saveStats: save, rules, RULES, trophies, setMode, locked, LOCKS, PAGE, COMBO, home, practice });
+
+home();
 }
