@@ -5,7 +5,7 @@
 {
 const $ = i => document.getElementById(i), { G, store, name, face } = GAME;
 const LINK = 'https://wael-shalak.github.io/kefraya-combat/', W = GAME.web || null; // W = the GitHub version, which brings its own rooms and player names
-const HELD = ['l', 'r', 'u', 'd', 'b'], TAP = ['p', 'k', 's', 'u']; // bit order of one tick's presses
+const HELD = ['l', 'r', 'u', 'd', 'b'], TAP = ['p', 'k', 's', 'u', 'c']; // bit order of one tick's presses
 const enc = m => m.toString(36).padStart(2, '0'), wait = ms => new Promise(r => setTimeout(r, ms));
 const dice = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const known = i => IDS.includes(i), num = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
@@ -13,7 +13,7 @@ const known = i => IDS.includes(i), num = (v, a, b) => typeof v === 'number' && 
 let lobby = null, R = null, code = '', role = '', foe = null, mePeer = '', my = {}, view = '', started = 0, seen = null, gone = 0, visit = 0, score = [0, 0];
 
 const send = p => { Object.assign(my, p); if (R) R.presence(p).catch(() => {}); };
-const KIND = 'kc2', peersOf = k => R ? R.peers().filter(p => !p.sameTab && p.presence && p.presence.k === k) : [], others = () => peersOf(KIND), older = () => peersOf('kc').length > 0; // a fight needs the same moves on both sides, so the version before the combos ('kc') cannot join
+const KIND = 'kc3', peersOf = k => R ? R.peers().filter(p => !p.sameTab && p.presence && p.presence.k === k) : [], others = () => peersOf(KIND), older = () => peersOf('kc').length + peersOf('kc2').length > 0; // a fight needs the same rules on both sides, so older versions (kc = before the combos, kc2 = before the hit limit and the Combo button) cannot join
 
 /* ---------- screens ---------- */
 const back = () => { leave(); GAME.menu(); };
@@ -97,7 +97,7 @@ function net(n, seed, side) {
     hear(g) {
       if (g !== S.was) { S.was = g; S.at = Date.now(); }
       if (!g || g.n !== n || typeof g.i !== 'string' || g.i.length > 1200 || !num(g.f, 0, 1e6) || !num(g.a, 0, 1e6)) return;
-      for (let i = Math.max(0, S.theirs.length - g.f); i * 2 < g.i.length; i++) { if (g.f + i !== S.theirs.length) break; S.theirs.push((parseInt(g.i.substr(i * 2, 2), 36) || 0) & 511); }
+      for (let i = Math.max(0, S.theirs.length - g.f); i * 2 < g.i.length; i++) { if (g.f + i !== S.theirs.length) break; S.theirs.push((parseInt(g.i.substr(i * 2, 2), 36) || 0) & 1023); }
       S.acked = Math.max(S.acked, Math.min(g.a, S.mine.length));
       if (g.c > S.heard) { S.heard = g.c; if (g.m < 1) S.D = Math.min(24, S.D + 2); else if (g.m > 3) S.D = Math.max(3, S.D - 1); } // our presses arrive late (or very early) over there: adapt
       if (side && g.z) S.z = g.z;
@@ -109,7 +109,7 @@ function net(n, seed, side) {
       const spare = S.theirs.length - S.T; S.low = Math.min(S.low, spare); S.tell(S.stall > 5 && S.stall % 5 === 0);
       if (spare <= 0 || S.mine.length <= S.T) { S.stall++; if (S.stall === 40) $('hint').textContent = 'Waiting for your friend…'; return false; }
       if (S.stall >= 40) $('hint').textContent = ''; S.stall = 0;
-      [S.mine, S.theirs].forEach((q, i) => { const io = S.io[i ? 1 - side : side], m = q[S.T]; HELD.forEach((k, b) => { io.key[k] = m >> b & 1; }); TAP.forEach((k, b) => { if (m >> b + 5 & 1) io.buf[k] = k === 's' ? 12 : 9; }); });
+      [S.mine, S.theirs].forEach((q, i) => { const io = S.io[i ? 1 - side : side], m = q[S.T]; HELD.forEach((k, b) => { io.key[k] = m >> b & 1; }); TAP.forEach((k, b) => { if (m >> b + 5 & 1) io.buf[k] = GAME.HOLD[k] || 9; }); });
       for (let i = G.R.fast ? 2 : 1; i--;) if (G.phase !== 'over') GAME.update(); S.T++;
       if (S.T % 60 === 0) { S.m = S.low; S.low = 99; S.report++; } if (S.T % 20 === 0) S.compare(); return true;
     },

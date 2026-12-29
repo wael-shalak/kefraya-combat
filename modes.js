@@ -68,25 +68,27 @@ function roster() {
 const COMBO = [
   ['hammer', 'Hammer', 'p p p p', 'Both fists come down and flatten them on the floor.'],
   ['tornado', 'Tornado', 'p p k k', 'Three spinning kicks. The last one sends them across the ring.'],
-  ['butt', 'Headbutt', 'k k p p', 'Leaves them dizzy for a second, so your next hit is free.'],
-  ['dragon', 'Dragon punch', 'p k p k', 'A flying uppercut. Hit them again before they land.'],
-  ['shoe', 'Slipper', 'd f p', 'Throws a slipper from far away. They can block, duck or jump it.'],
-  ['knee', 'Flying knee', 'b f k', 'Crosses the ring knee first.'],
-  ['flip', 'Flip kick', 'd u k', 'Knocks down anyone who jumps at you.'],
-  ['grab', 'Throw', 'p+k', 'Up close. Goes through a block and throws them behind you.']
+  ['butt', 'Headbutt', 'k k p p', 'Leaves them dizzy for a second, so you get two more hits.'],
+  ['dragon', 'Dragon punch', 'p k p k', 'A flying uppercut. Hit them once more before they land.'],
+  ['shoe', 'Slipper', 'd f p', 'Throws a slipper from far away. They can block, duck or jump it.', 'd+c'],
+  ['knee', 'Flying knee', 'b f k', 'Crosses the ring knee first.', 'f+c'],
+  ['flip', 'Flip kick', 'd u k', 'Knocks down anyone who jumps at you.', 'u+c'],
+  ['grab', 'Throw', 'p+k', 'Up close. Goes through a block and throws them behind you.', 'b+c']
 ];
-const WORD = { p: 'Punch', k: 'Kick', d: 'down', u: 'up', f: 'toward them', b: 'away from them' }, TURN = { f: 0, d: 90, b: 180, u: 270 };
+// the last text of the quick moves = the way to do them on a phone, with the Combo button
+const WORD = { p: 'Punch', k: 'Kick', c: 'Combo', d: 'down', u: 'up', f: 'toward them', b: 'away from them' }, TURN = { f: 0, d: 90, b: 180, u: 270 };
 const step = q => q in TURN ? `<i class="ar"><svg viewBox="0 0 24 24" role="img" aria-label="${WORD[q]}"><path d="M4 12h14M12 5l7 7-7 7" transform="rotate(${TURN[q]} 12 12)" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>` : `<i class="${q}">${WORD[q]}</i>`;
 const keysOf = s => `<span class="kq">${s.includes('+') ? s.split('+').map(step).join('<u>+</u>') : s.split(' ').map(step).join('')}</span>`;
+const ways = c => c[4] ? `<span class="kw pc">${keysOf(c[2])}</span><span class="kw mob">${keysOf(c[4])}</span>` : keysOf(c[2]);
 const learned = () => store.get('learned', []);
 function combos(from) {
   const me = GAME.pick(), n = learned().length, out = from === 1 ? () => setup() : menu; // opened from the fighter page: go back there
-  hub('Combos', '', `<p class="lead"><span class="pc">Punch is <kbd>J</kbd>, kick is <kbd>K</kbd>, the arrows are <kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd>. </span><span class="mob">Use the red Punch and blue Kick buttons. The arrows are the joystick. </span>A right arrow means toward your opponent, a left arrow means away. ${n ? `You have landed ${n} of ${COMBO.length} in practice.` : 'They work for every fighter, in every mode.'}</p>
-    <h2 class="s">Four hits in a row, each one while the last one lands</h2><div class="cbs">${COMBO.slice(0, 4).map(card).join('')}</div><h2 class="s">One quick move, from start to end in half a second</h2><div class="cbs">${COMBO.slice(4).map(card).join('')}</div>`, [['Start practice', () => practice()]], out);
+  hub('Combos', '', `<p class="lead"><span class="pc">Punch is <kbd>J</kbd>, kick is <kbd>K</kbd>, the arrows are <kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd>. </span><span class="mob">Use the red Punch, blue Kick and green Combo buttons. The arrows are the joystick. </span>A right arrow means toward your opponent, a left arrow means away. ${n ? `You have landed ${n} of ${COMBO.length} in practice.` : 'They work for every fighter, in every mode.'}</p>
+    <h2 class="s">Four hits in a row, each one while the last one lands</h2><p class="lead">The last hit sends them flying, and nobody can hit them again until they stand up. The computer has the same limit as you.</p><div class="cbs">${COMBO.slice(0, 4).map(card).join('')}</div><h2 class="s"><span class="pc">One quick move, from start to end in half a second</span><span class="mob">Quick moves: push the joystick one way and tap Combo</span></h2><p class="lead mob">Combo alone throws them when you are close and throws the slipper when you are far. The button needs a second to recharge after each move.</p><div class="cbs">${COMBO.slice(4).map(card).join('')}</div>`, [['Start practice', () => practice()]], out);
   for (const c of $('hbody').querySelectorAll('canvas')) GAME.shot(c, me, c.dataset.c);
   $('hbody').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { GAME.audio(); practice(+b.dataset.t); } };
 }
-const card = c => { const i = COMBO.indexOf(c); return `<button class="cbc${learned().includes(c[0]) ? ' ok' : ''}" data-t="${i}"><canvas data-c="${c[0]}" aria-hidden="true"></canvas><b>${c[1]}</b>${keysOf(c[2])}<span>${c[3]}</span></button>`; };
+const card = c => { const i = COMBO.indexOf(c); return `<button class="cbc${learned().includes(c[0]) ? ' ok' : ''}" data-t="${i}"><canvas data-c="${c[0]}" aria-hidden="true"></canvas><b>${c[1]}</b>${ways(c)}<span>${c[3]}</span></button>`; };
 const DUMMY = [['still', 'stands still'], ['block', 'blocks'], ['jump', 'jumps at you'], ['fight', 'fights back']];
 let goal = 0;
 function practice(i) {
@@ -95,12 +97,12 @@ function practice(i) {
 }
 function coach(done) {
   const c = COMBO[goal]; if (G.M.prac && done === undefined && !G.M.own) G.M.dummy = c[0] === 'grab' ? 'block' : c[0] === 'flip' ? 'jump' : 'still'; // the dummy does what the move is made for
-  $('coach').innerHTML = `<button data-s="-1" aria-label="Previous combo">‹</button><div class="${done ? 'ok' : ''}"><b>${c[1]}</b>${keysOf(c[2])}</div><button data-s="1" aria-label="Next combo">›</button><button data-s="0" class="dm">Dummy ${DUMMY.find(d => d[0] === G.M.dummy)[1]}</button>`;
+  $('coach').innerHTML = `<button data-s="-1" aria-label="Previous combo">‹</button><div class="${done ? 'ok' : ''}"><b>${c[1]}</b>${ways(c)}</div><button data-s="1" aria-label="Next combo">›</button><button data-s="0" class="dm">Dummy ${DUMMY.find(d => d[0] === G.M.dummy)[1]}</button>`;
 }
 $('coach').onclick = e => { const b = e.target.closest('button'); if (!b) return; const s = +b.dataset.s; GAME.sfx('ui'); if (s) { goal = (goal + s + COMBO.length) % COMBO.length; coach(); } else { const k = DUMMY.findIndex(d => d[0] === G.M.dummy); G.M.dummy = DUMMY[(k + 1) % 4][0]; G.M.own = 1; coach(0); } b.blur?.(); };
 let after = 0; hooks.combo = k => { if (!G.M.prac) return; const L = learned(); if (!L.includes(k)) store.set('learned', [...L, k]); if (k !== COMBO[goal][0]) return; GAME.sfx('ting'); coach(1); clearTimeout(after); after = setTimeout(() => { if (!G.M.prac || !G.on) return; goal = (goal + 1) % COMBO.length; coach(); }, 1500); };
 hooks.shown = s => { if (s !== 'game') { clearTimeout(after); $('coach').hidden = true; } };
-$('pcb').onclick = () => { const u = $('pcl'); u.hidden = !u.hidden; if (!u.innerHTML) u.innerHTML = COMBO.map(c => `<li><b>${c[1]}</b>${keysOf(c[2])}</li>`).join(''); $('pcb').textContent = u.hidden ? 'Combos' : 'Hide the combos'; };
+$('pcb').onclick = () => { const u = $('pcl'); u.hidden = !u.hidden; if (!u.innerHTML) u.innerHTML = COMBO.map(c => `<li><b>${c[1]}</b>${ways(c)}</li>`).join(''); $('pcb').textContent = u.hidden ? 'Combos' : 'Hide the combos'; };
 
 /* ---------- party rules ---------- */
 const RULES = [['big', 'Big heads'], ['tiny', 'Tiny fighters'], ['moon', 'Moon gravity'], ['full', 'Super refills by itself'], ['fast', 'Double speed']];

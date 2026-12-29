@@ -86,10 +86,10 @@ body:not([data-s=menu],[data-s=home]) #menu,body:not([data-s=game]) #game,body:n
 #go:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
 #keys{margin:0;color:#ffe2cf}#how{align-self:flex-start;background:var(--ink);color:var(--sun);border-color:var(--ink);font-size:18px;min-height:44px}#how:hover{background:#3a2130}
 #keys kbd{font:inherit;font-weight:800;color:#fff;background:var(--ink);border-radius:5px;padding:1px 7px}
-.touch .pc,body:not(.touch) .mob{display:none}
+.kw{display:contents}.touch .pc,body:not(.touch) .mob{display:none}
 #mi{margin:0;font-size:21px;line-height:1.25;text-wrap:pretty}
 kbd{font:inherit;font-weight:800;color:#fff;background:var(--ink);border-radius:5px;padding:1px 7px}
-.kq{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.kq i{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;height:28px;padding:0 9px;border-radius:14px;border:2.5px solid var(--ink);display:inline-flex;align-items:center;color:#fff;background:#d9232c}.kq .k{background:#2f6fe8}.kq .ar{width:32px;padding:0;justify-content:center;background:var(--cream);color:var(--ink);border-radius:9px}.kq svg{width:19px;height:19px}.kq u{text-decoration:none;font-weight:800;padding:0 1px}
+.kq{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.kq i{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;height:28px;padding:0 9px;border-radius:14px;border:2.5px solid var(--ink);display:inline-flex;align-items:center;color:#fff;background:#d9232c}.kq .k{background:#2f6fe8}.kq .c{background:#2f8f2a}.kq .ar{width:32px;padding:0;justify-content:center;background:var(--cream);color:var(--ink);border-radius:9px}.kq svg{width:19px;height:19px}.kq u{text-decoration:none;font-weight:800;padding:0 1px}
 .lead{margin:0 0 14px;font-size:20px;max-width:78ch;text-wrap:pretty}
 .cbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
 .cbc{position:relative;padding:0 12px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;overflow:hidden;border-radius:14px;border-width:4px;box-shadow:0 6px 0 var(--ink)}.cbc:hover{background:#fff}
@@ -191,12 +191,13 @@ input[type=text]{font:400 30px/1 "Bowlby One","Arial Black",sans-serif;text-tran
 .touch #ctl{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;gap:10px;background:#2b1520}
 #pad{width:158px;height:158px;border-radius:50%;background:#4a2435;border:4px solid var(--ink);display:grid;place-items:center;flex:none;touch-action:none;position:relative}
 #nub{width:68px;height:68px;border-radius:50%;background:var(--sun);border:4px solid var(--ink);pointer-events:none}
-#bt{display:grid;grid-template-columns:repeat(2,minmax(0,78px));gap:10px;touch-action:none}
-#bt button{height:78px;border-radius:50%;padding:0;font-size:19px;touch-action:none;color:#fff;background:#e8323c}
+#bt{display:grid;grid-template-columns:repeat(2,minmax(0,74px));gap:8px 12px;touch-action:none}
+#bt button{height:74px;border-radius:50%;padding:0;font-size:19px;touch-action:none;color:#fff;background:#e8323c}
 #bt [data-k=k]{background:#2f6fe8}#bt [data-k=b]{background:#6d5a72}#bt [data-k=s]{background:#4a2435;color:#c9a8b4}
 #bt #bS.full{background:var(--sun);color:var(--ink);box-shadow:0 0 0 5px #fff}
+#bt #bC{grid-column:1/-1;height:46px;border-radius:23px;background:#2f8f2a}#bt #bC.wait{background:#24442a;color:#9fc49c}
 #bt .on{transform:scale(.92);filter:brightness(1.25)}
-@media (orientation:landscape){.touch #ctl{position:absolute;inset:auto 0 0 0;background:none;padding:0 max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));pointer-events:none;align-items:end}.touch #ctl>*{pointer-events:auto;opacity:.8}.touch #pad{width:136px;height:136px}.touch #bt{grid-template-columns:repeat(2,66px);gap:8px}.touch #bt button{height:66px;font-size:17px}.touch #hint{bottom:10px;left:165px;right:165px;font-size:19px;line-height:1.15}.touch #cut{bottom:0}}
+@media (orientation:landscape){.touch #ctl{position:absolute;inset:auto 0 0 0;background:none;padding:0 max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));pointer-events:none;align-items:end}.touch #ctl>*{pointer-events:auto;opacity:.8}.touch #pad{width:136px;height:136px}.touch #bt{grid-template-columns:70px repeat(2,66px);gap:8px}.touch #bt button{height:66px;font-size:17px}.touch #bt #bC{grid-column:1;grid-row:1/3;align-self:center;height:70px;border-radius:50%}.touch #hint{bottom:10px;left:165px;right:240px;font-size:19px;line-height:1.15}.touch #cut{bottom:0}}
 .ov{position:absolute;inset:0;background:rgba(26,16,22,.72);display:grid;place-items:center;padding:16px;overflow:auto;z-index:4}
 .ov>div{background:var(--red);border:5px solid var(--ink);border-radius:18px;padding:22px 26px;width:min(420px,100%);display:grid;gap:12px;text-align:center}
 .ov canvas{width:150px;height:150px;margin:-6px auto -8px}.ov p{margin:0}.ov h2 small{display:block;font-size:.55em;line-height:1.2;margin-top:6px;color:var(--sun)}.ov .pri{background:var(--sun)}
@@ -275,7 +276,7 @@ input[type=text]{font:400 30px/1 "Bowlby One","Arial Black",sans-serif;text-tran
     </div>
     <div class="row go"><button id="go">Fight</button><button id="ptb">Party rules</button></div>
     <p id="keys" class="pc">Move <kbd>A</kbd> <kbd>D</kbd> or arrows, jump <kbd>W</kbd>, duck <kbd>S</kbd>. Punch <kbd>J</kbd>, kick <kbd>K</kbd>, block <kbd>L</kbd>, super <kbd>Space</kbd>. Land 4 hits in a row to charge your super.</p>
-    <p class="mob" style="margin:0;color:#ffe2cf">Land 4 hits in a row to charge your super. Turn the phone sideways for a bigger ring.</p>
+    <p class="mob" style="margin:0;color:#ffe2cf">Push the joystick one way and tap Combo for a quick move. Land 4 hits in a row to charge your super. Turn the phone sideways for a bigger ring.</p>
     <button id="how">How to do the combos</button>
   </section>
 </main>
@@ -292,18 +293,18 @@ input[type=text]{font:400 30px/1 "Bowlby One","Arial Black",sans-serif;text-tran
     <div id="ban"></div><div id="hint" role="status"></div>
     <button id="pb1">Pause</button><div id="coach" hidden></div>
   </div>
-  <div id="ctl"><div id="pad" aria-label="Move"><div id="nub"></div></div><div id="bt"><button data-k="p">Punch</button><button data-k="k">Kick</button><button data-k="b">Block</button><button data-k="s" id="bS">Super</button></div></div>
+  <div id="ctl"><div id="pad" aria-label="Move"><div id="nub"></div></div><div id="bt"><button data-k="p">Punch</button><button data-k="k">Kick</button><button data-k="c" id="bC">Combo</button><button data-k="b">Block</button><button data-k="s" id="bS">Super</button></div></div>
   <div id="pau" class="ov" hidden><div><h2>Paused</h2><button id="pr" class="pri">Keep fighting</button><button id="pcb">Combos</button><ul id="pcl" hidden></ul><button id="ps"></button><button id="pf">Full screen</button><button id="pq">Choose another fighter</button></div></div>
   <div id="res" class="ov" hidden><div><canvas id="rp"></canvas><h2 id="rt"></h2><p id="rs"></p><button id="rb" class="pri"></button><button id="rm">Choose another fighter</button></div></div>
 </main>
 <main id="hub"><header><button id="hbk">Back</button><h1 id="ht"></h1></header><p id="hs" role="status"></p><div id="hbody"></div><div id="hf" class="row"></div></main>
 <div id="pty" class="ov" role="dialog" aria-label="Party rules" hidden><div><h2>Party rules</h2><p>For quick fights, 3 vs 3 and online rooms you open. Cups and records always use normal rules.</p><ul></ul><button id="ptx" class="pri">Done</button></div></div>
-<script src="art.js?v=1b41f0abac"></script>
-<script src="game.js?v=1b41f0abac"></script>
-<script src="modes.js?v=1b41f0abac"></script>
-<script src="config.js?v=1b41f0abac"></script>
-<script src="room.js?v=1b41f0abac"></script>
-<script src="online.js?v=1b41f0abac"></script>
-<script src="scores.js?v=1b41f0abac"></script>
+<script src="art.js?v=668bac5f26"></script>
+<script src="game.js?v=668bac5f26"></script>
+<script src="modes.js?v=668bac5f26"></script>
+<script src="config.js?v=668bac5f26"></script>
+<script src="room.js?v=668bac5f26"></script>
+<script src="online.js?v=668bac5f26"></script>
+<script src="scores.js?v=668bac5f26"></script>
 </body>
 </html>
